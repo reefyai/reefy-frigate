@@ -41,6 +41,38 @@ unexpected upstream files or changed patch context. Intel retains VAAPI and
 OpenVINO GPU/NPU access; NVIDIA retains the official TensorRT base. Existing
 volume names, paths, storage classes, seed behavior and user settings remain.
 
+### Surgical query-memory fixes
+
+The derivative also carries three exact-source local patches for database
+memory pressure. The recordings endpoint first selects matching row IDs from
+an existing covering camera/time index, then reads the response fields. This
+avoids a misleading summary index loading historical table pages; no index
+name is forced and response fields, overlap boundaries, ordering and access
+dependencies stay intact. Event cleanup adds an equivalent common expiry
+bound. At startup, two additive, idempotent indexes support that bound and the
+existing media flags predicate before camera workers start. No retention or
+deletion rules, cache budgets, allocator settings or periodic reclamation are
+changed.
+
+`tests/e2e/run_query_memory.py` tests the actual installed handlers against the
+hash-qualified originals, including overlap/serialization, retention cutoffs,
+parameterized camera names, and migration/rollback compatibility. A synthetic
+100,000-row workload must reproduce baseline memory growth and pass the fixed
+bound with identical API JSON. A separate real Frigate fixture must record and
+decode fresh synthetic video through baseline, candidate and rollback while
+preserving configuration, a database marker and earlier media. All containers
+are isolated and resource limited; no real cameras or fleet data are fixtures.
+
+For local qualification, pass explicit local candidate and baseline images:
+
+```sh
+python3 tests/e2e/run_query_memory.py intel --image LOCAL_CANDIDATE --baseline-image LOCAL_BASELINE
+```
+
+A new package version and separate deployment approval are required before
+publishing or installing this candidate. Preparing or testing it never grants
+permission to restart a running Frigate instance.
+
 ### Qualification
 
 Pull requests from this repository and manual checks run on self-hosted

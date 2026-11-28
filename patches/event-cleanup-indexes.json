@@ -1,0 +1,13 @@
+{
+  "origin": "Reefy local query-memory fix, not an upstream backport",
+  "source_path": "/opt/frigate/frigate/app.py",
+  "before_sha256": "238f44c6cd28636dd05de3c56f7678595af967e9d4bb49ddac05b20f334b42c3",
+  "after_sha256": "def436dcc11a58150923288fc54d3d835889271ccad54351264718094ae5768b",
+  "patch_sha256": "6cd909e22d342e699e1f7f5990a0bbc228cd190a5e82645711f8b4fa321ca428",
+  "replacements": [
+    {
+      "before": "        router.run()\n\n        # check if vacuum needs to be run\n",
+      "after": "        router.run()\n\n        # Additive, idempotent indexes for the existing cleanup predicates.\n        # Build at startup before capture/recording workers are started.\n        with migrate_db.atomic():\n            migrate_db.execute_sql(\n                \"CREATE INDEX IF NOT EXISTS event_cleanup_camera_end_time \"\n                \"ON event (camera, end_time)\"\n            )\n            migrate_db.execute_sql(\n                \"CREATE INDEX IF NOT EXISTS event_cleanup_media_flags \"\n                \"ON event (has_clip, has_snapshot)\"\n            )\n\n        # check if vacuum needs to be run\n"
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "origin": "Reefy local query-memory fix, not an upstream backport",
+  "source_path": "/opt/frigate/frigate/events/cleanup.py",
+  "before_sha256": "e8f9f29302cc8c7f6939ca35f606cbfae93e54c1d6dbbedd71b3a374d84731d5",
+  "after_sha256": "479fc702113c508191715db8bbc3f0da525c1b9245d4d4f5a2055b2b9d5c6390",
+  "patch_sha256": "bc2ff8fde9e7b763b1e12631b018dfce14c669bcc105c2d654632837a4c0cc7a",
+  "replacements": [
+    {
+      "before": "                    Event.camera == name,\n                    Event.retain_indefinitely == False,\n                    (\n",
+      "after": "                    Event.camera == name,\n                    # Both severity branches require end_time before their\n                    # cutoff. This common bound enables the camera/time index.\n                    Event.end_time < max(alert_expire_date, detection_expire_date),\n                    Event.retain_indefinitely == False,\n                    (\n"
+    }
+  ]
+}

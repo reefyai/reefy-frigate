@@ -1,4 +1,4 @@
-"""Apply the recorded upstream backport only to the exact qualified source."""
+"""Apply qualified patches only to their exact pinned source."""
 import hashlib
 import json
 from pathlib import Path
@@ -8,6 +8,9 @@ import sys
 BACKPORTS = (
     ('watchdog-reset.json', '24663-watchdog-reset.patch'),
     ('config-subscriber.json', '24002-config-subscriber.patch'),
+    ('recordings-query.json', 'recordings-query.patch'),
+    ('event-cleanup-query.json', 'event-cleanup-query.patch'),
+    ('event-cleanup-indexes.json', 'event-cleanup-indexes.patch'),
 )
 
 

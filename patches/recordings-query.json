@@ -1,0 +1,17 @@
+{
+  "origin": "Reefy local query-memory fix, not an upstream backport",
+  "source_path": "/opt/frigate/frigate/api/record.py",
+  "before_sha256": "172fd8b61211fcb34f81481b6b5eaba4a21b459ff871daf2505806a827699b09",
+  "after_sha256": "7ec5c1141879bf6d73a5db036fc647aa6e2940b270f217db2f0bde16498bdbcd",
+  "patch_sha256": "987bded547fcc1c8d6738dc0bf86dcac2c65be20c0ff3f91a4675d0e14588a51",
+  "replacements": [
+    {
+      "before": "from peewee import fn, operator\n",
+      "after": "from peewee import SQL, fn, operator\n"
+    },
+    {
+      "before": "async def recordings(\n    camera_name: str,\n    after: float = (datetime.now() - timedelta(hours=1)).timestamp(),\n    before: float = datetime.now().timestamp(),\n):\n    \"\"\"Return specific camera recordings between the given 'after'/'end' times. If not provided the last hour will be used\"\"\"\n    recordings = (\n        Recordings.select(\n            Recordings.id,\n            Recordings.start_time,\n            Recordings.end_time,\n            Recordings.segment_size,\n            Recordings.motion,\n            Recordings.objects,\n            Recordings.motion_heatmap,\n            Recordings.duration,\n        )\n        .where(\n            Recordings.camera == camera_name,\n            Recordings.end_time >= after,\n            Recordings.start_time <= before,\n        )\n        .order_by(Recordings.start_time)\n        .dicts()\n        .iterator()\n    )\n\n    return JSONResponse(content=list(recordings))\n",
+      "after": "async def recordings(\n    camera_name: str,\n    after: float = (datetime.now() - timedelta(hours=1)).timestamp(),\n    before: float = datetime.now().timestamp(),\n):\n    \"\"\"Return specific camera recordings between the given 'after'/'end' times. If not provided the last hour will be used\"\"\"\n    # Select row IDs through the covering time index before loading response\n    # columns. A summary index without end_time otherwise causes historical\n    # table reads just to discard non-overlapping segments.\n    matching_recordings = Recordings.select(SQL(\"rowid\")).where(\n        Recordings.camera == camera_name,\n        Recordings.end_time >= after,\n        Recordings.start_time <= before,\n    )\n    recordings = (\n        Recordings.select(\n            Recordings.id,\n            Recordings.start_time,\n            Recordings.end_time,\n            Recordings.segment_size,\n            Recordings.motion,\n            Recordings.objects,\n            Recordings.motion_heatmap,\n            Recordings.duration,\n        )\n        .where(SQL(\"rowid\").in_(matching_recordings))\n        .order_by(Recordings.start_time)\n        .dicts()\n        .iterator()\n    )\n\n    return JSONResponse(content=list(recordings))\n"
+    }
+  ]
+}

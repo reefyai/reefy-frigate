@@ -1,0 +1,21 @@
+--- a/frigate/app.py
++++ b/frigate/app.py
+@@ -204,6 +204,18 @@
+ 
+         router.run()
+ 
++        # Additive, idempotent indexes for the existing cleanup predicates.
++        # Build at startup before capture/recording workers are started.
++        with migrate_db.atomic():
++            migrate_db.execute_sql(
++                "CREATE INDEX IF NOT EXISTS event_cleanup_camera_end_time "
++                "ON event (camera, end_time)"
++            )
++            migrate_db.execute_sql(
++                "CREATE INDEX IF NOT EXISTS event_cleanup_media_flags "
++                "ON event (has_clip, has_snapshot)"
++            )
++
+         # check if vacuum needs to be run
+         if os.path.exists(f"{CONFIG_DIR}/.vacuum"):
+             with open(f"{CONFIG_DIR}/.vacuum") as f:
