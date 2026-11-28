@@ -1,0 +1,17 @@
+{
+  "origin": "Adapted upstream PR #25003",
+  "source_path": "/opt/frigate/frigate/util/model.py",
+  "before_sha256": "3b8e47c3be43e251f69a4dc5056cae28b6ba71d219a0d6c3647a5115928533d6",
+  "after_sha256": "7461f81ce24867930276eef67d73fc66f8e5198a98a0dca156c5796108e5d09b",
+  "patch_sha256": "3879fe0f92dece759f2626a702aa267f1d822f8a3c629cb20d239bf27f7ca028",
+  "replacements": [
+    {
+      "before": "    device: str | None = \"AUTO\",\n    requires_fp16: bool = False,\n) -> tuple[list[str], list[dict[str, Any]]]:\n    if force_cpu:\n        return (\n            [\"CPUExecutionProvider\"],\n            [\n                {\n                    \"enable_cpu_mem_arena\": False,\n                }\n            ],\n        )\n\n    providers = []\n    options = []\n\n",
+      "after": "    device: str | None = \"AUTO\",\n    requires_fp16: bool = False,\n) -> tuple[list[str], list[dict[str, Any]]]:\n    if force_cpu:\n        return [\"CPUExecutionProvider\"], [{}]\n\n    providers = []\n    options = []\n\n"
+    },
+    {
+      "before": "                }\n            )\n        elif provider == \"CPUExecutionProvider\":\n            providers.append(provider)\n            options.append(\n                {\n                    \"enable_cpu_mem_arena\": False,\n                }\n            )\n        elif provider == \"AzureExecutionProvider\":\n            # Skip Azure provider - not typically available on local hardware\n            # and prevents fallback to OpenVINO when it's the first provider\n            continue\n",
+      "after": "                }\n            )\n        elif provider == \"CPUExecutionProvider\":\n            providers.append(provider)\n            options.append({})\n        elif provider == \"AzureExecutionProvider\":\n            # Skip Azure provider - not typically available on local hardware\n            # and prevents fallback to OpenVINO when it's the first provider\n            continue\n"
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "origin": "Reefy memory lifecycle fix",
+  "source_path": "/opt/frigate/frigate/track/norfair_tracker.py",
+  "before_sha256": "1ce3fdfa45d18dea00765a6e4d2d7703f4ee983ba63c45424213e19283af038b",
+  "after_sha256": "51945f9d7f3016224c50285a4e0d60953a61a5e6507810334f97b58ececc9278",
+  "patch_sha256": "3a9a702153542b7e46d5e2687890a29aaa4521034aa013c20df481f355fc9252",
+  "replacements": [
+    {
+      "before": "        obj = self.tracked_objects[id]\n\n        del self.tracked_objects[id]\n        del self.disappeared[id]\n\n        # only manually deregister objects from norfair's list if max_frames is defined\n        if (\n            self.detect_config.stationary.max_frames.objects.get(\n",
+      "after": "        obj = self.tracked_objects[id]\n\n        del self.tracked_objects[id]\n        del self.disappeared[id]\n        self.positions.pop(id, None)\n        self.stationary_box_history.pop(id, None)\n        self.stationary_classifier.discard(id)\n\n        # only manually deregister objects from norfair's list if max_frames is defined\n        if (\n            self.detect_config.stationary.max_frames.objects.get(\n"
+    }
+  ]
+}

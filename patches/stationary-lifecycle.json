@@ -1,0 +1,13 @@
+{
+  "origin": "Reefy memory lifecycle fix",
+  "source_path": "/opt/frigate/frigate/track/stationary_classifier.py",
+  "before_sha256": "66cd13dff6d14ab0655068a84fb5656cd43ef988ab3ef2ec903a910c7ddfb48c",
+  "after_sha256": "64c83a691a4cbe59f1fd4c3cb83f951d7ea5fd1c4e8eee39813e0dc6171327f9",
+  "patch_sha256": "97a217f7ac2852dc9101da089fd25d5e651433dfc407adc0ea196763a5fbb845",
+  "replacements": [
+    {
+      "before": "\n        # Pre-compute Hanning window for phase correlation\n        hann = np.hanning(self.CROP_SIZE).astype(np.float64)\n        self._hann2d = np.outer(hann, hann)\n\n    def reset(self, id: str) -> None:\n        logger.debug(\"StationaryMotionClassifier.reset: id=%s\", id)\n        if id in self.anchor_crops:\n",
+      "after": "\n        # Pre-compute Hanning window for phase correlation\n        hann = np.hanning(self.CROP_SIZE).astype(np.float64)\n        self._hann2d = np.outer(hann, hann)\n\n    def discard(self, id: str) -> None:\n        \"\"\"Release all state once this track has finally expired.\"\"\"\n        self.anchor_crops.pop(id, None)\n        self.anchor_boxes.pop(id, None)\n        self.changed_counts.pop(id, None)\n        self.shift_histories.pop(id, None)\n\n    def clear(self) -> None:\n        \"\"\"Release classifier state when camera tracking is cleared.\"\"\"\n        self.anchor_crops.clear()\n        self.anchor_boxes.clear()\n        self.changed_counts.clear()\n        self.shift_histories.clear()\n\n    def reset(self, id: str) -> None:\n        logger.debug(\"StationaryMotionClassifier.reset: id=%s\", id)\n        if id in self.anchor_crops:\n"
+    }
+  ]
+}

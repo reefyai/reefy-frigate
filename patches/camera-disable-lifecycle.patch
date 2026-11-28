@@ -1,0 +1,10 @@
+--- a/frigate/video/detect.py
++++ b/frigate/video/detect.py
+@@ -251,6 +251,7 @@
+             object_tracker.stationary_box_history.clear()
+             object_tracker.positions.clear()
+             object_tracker.track_id_map.clear()
++            object_tracker.stationary_classifier.clear()
+ 
+             # Clear internal norfair states
+             for trackers_by_type in object_tracker.trackers.values():

@@ -1,13 +1,17 @@
 {
-  "origin": "Reefy local query-memory fix, not an upstream backport",
+  "origin": "Reefy bounded cleanup indexes and measured SQLite cache budget",
   "source_path": "/opt/frigate/frigate/app.py",
   "before_sha256": "238f44c6cd28636dd05de3c56f7678595af967e9d4bb49ddac05b20f334b42c3",
-  "after_sha256": "def436dcc11a58150923288fc54d3d835889271ccad54351264718094ae5768b",
-  "patch_sha256": "6cd909e22d342e699e1f7f5990a0bbc228cd190a5e82645711f8b4fa321ca428",
+  "after_sha256": "32c7c822a421d5be332c1bfb3b10f2a0258afc4b1d71d8ea522c10d4651cf30d",
+  "patch_sha256": "97e92fc2f508123165b42fd16ab1a0099cead631da90d6e52a09d59f409e9709",
   "replacements": [
     {
-      "before": "        router.run()\n\n        # check if vacuum needs to be run\n",
-      "after": "        router.run()\n\n        # Additive, idempotent indexes for the existing cleanup predicates.\n        # Build at startup before capture/recording workers are started.\n        with migrate_db.atomic():\n            migrate_db.execute_sql(\n                \"CREATE INDEX IF NOT EXISTS event_cleanup_camera_end_time \"\n                \"ON event (camera, end_time)\"\n            )\n            migrate_db.execute_sql(\n                \"CREATE INDEX IF NOT EXISTS event_cleanup_media_flags \"\n                \"ON event (has_clip, has_snapshot)\"\n            )\n\n        # check if vacuum needs to be run\n"
+      "before": "            )\n\n        router.run()\n\n        # check if vacuum needs to be run\n        if os.path.exists(f\"{CONFIG_DIR}/.vacuum\"):\n            with open(f\"{CONFIG_DIR}/.vacuum\") as f:\n                try:\n",
+      "after": "            )\n\n        router.run()\n\n        # Additive, idempotent indexes for the existing cleanup predicates.\n        # Build at startup before capture/recording workers are started.\n        with migrate_db.atomic():\n            migrate_db.execute_sql(\n                \"CREATE INDEX IF NOT EXISTS event_cleanup_camera_end_time \"\n                \"ON event (camera, end_time)\"\n            )\n            migrate_db.execute_sql(\n                \"CREATE INDEX IF NOT EXISTS event_cleanup_media_flags \"\n                \"ON event (has_clip, has_snapshot)\"\n            )\n\n        # check if vacuum needs to be run\n        if os.path.exists(f\"{CONFIG_DIR}/.vacuum\"):\n            with open(f\"{CONFIG_DIR}/.vacuum\") as f:\n                try:\n"
+    },
+    {
+      "before": "        self.db = SqliteVecQueueDatabase(\n            self.config.database.path,\n            pragmas={\n                \"auto_vacuum\": \"FULL\",  # Does not defragment database\n                \"cache_size\": -512 * 1000,  # 512MB of cache,\n                \"synchronous\": \"NORMAL\",  # Safe when using WAL https://www.sqlite.org/pragma.html#pragma_synchronous\n            },\n            timeout=max(\n                60,\n",
+      "after": "        self.db = SqliteVecQueueDatabase(\n            self.config.database.path,\n            pragmas={\n                \"auto_vacuum\": \"FULL\",  # Does not defragment database\n                \"cache_size\": -128 * 1024,  # 128 MiB per connection,\n                \"synchronous\": \"NORMAL\",  # Safe when using WAL https://www.sqlite.org/pragma.html#pragma_synchronous\n            },\n            timeout=max(\n                60,\n"
     }
   ]
 }

@@ -41,37 +41,66 @@ unexpected upstream files or changed patch context. Intel retains VAAPI and
 OpenVINO GPU/NPU access; NVIDIA retains the official TensorRT base. Existing
 volume names, paths, storage classes, seed behavior and user settings remain.
 
-### Surgical query-memory fixes
+### Candidate memory lifecycle and query fixes
 
-The derivative also carries three exact-source local patches for database
-memory pressure. The recordings endpoint first selects matching row IDs from
-an existing covering camera/time index, then reads the response fields. This
-avoids a misleading summary index loading historical table pages; no index
-name is forced and response fields, overlap boundaries, ordering and access
-dependencies stay intact. Event cleanup adds an equivalent common expiry
-bound. At startup, two additive, idempotent indexes support that bound and the
-existing media flags predicate before camera workers start. No retention or
-deletion rules, cache budgets, allocator settings or periodic reclamation are
-changed.
+This branch prepares an unpublished memory candidate. It does not authorize an
+update or restart of an existing Frigate instance.
 
-`tests/e2e/run_query_memory.py` tests the actual installed handlers against the
-hash-qualified originals, including overlap/serialization, retention cutoffs,
-parameterized camera names, and migration/rollback compatibility. A synthetic
-100,000-row workload must reproduce baseline memory growth and pass the fixed
-bound with identical API JSON. A separate real Frigate fixture must record and
-decode fresh synthetic video through baseline, candidate and rollback while
-preserving configuration, a database marker and earlier media. All containers
-are isolated and resource limited; no real cameras or fleet data are fixtures.
+The candidate:
 
-For local qualification, pass explicit local candidate and baseline images:
+- Releases position history, stationary box history, and all stationary
+  classifier state when a track expires; camera tracking clear also clears the
+  classifier. Active tracks retain their state.
+- Adapts upstream [23862](https://github.com/blakeblackshear/frigate/pull/23862)
+  to bound the recordings timeline query using Frigate's existing maximum
+  segment duration. This replaces the earlier local row-ID subquery proposal.
+- Adds an equivalent common expiry bound and two additive startup indexes for
+  event cleanup. Deletion and retention decisions are preserved.
+- Sets a 128 MiB SQLite page-cache budget per connection, down from about
+  500 MiB. This is a per-connection limit, not a total RAM ceiling.
+- Adapts upstream [25003](https://github.com/blakeblackshear/frigate/pull/25003)
+  so CPU enrichment sessions disable the CPU arena using SessionOptions.
+  Existing Jina graph levels and GPU/detector defaults are preserved.
+- Starts JSMPEG encoders when frames are first requested, then releases them
+  after 60 seconds without frame requests. Viewer reconnect creates a fresh
+  encoder. Recording decoders and segmenters are unaffected.
+
+No periodic trim, allocator replacement, inference model reduction, frame-rate
+reduction, or production configuration change is included. These fixes address
+confirmed retained objects and avoidable cache/buffer demand; they cannot
+promise removal of all NVIDIA runtime overhead or an exactly constant RSS.
+
+`tests/e2e/memory_lifecycle_contract.py` exercises actual installed classes,
+reproduces the original tracker leak, verifies expiry without disturbing active
+tracks, checks CPU/GPU option scope, and decodes real FFmpeg output through
+repeated lazy-start/idle/reconnect cycles. Query contracts cover response and
+retention equivalence and a 100,000-row memory regression. A separate full
+Frigate fixture records generated video through baseline, candidate and rollback,
+preserving saved configuration, a database marker and prior media. Fixture-only
+startup capabilities are explicit; no real camera or production volume is used.
+
+For a three-hour synthetic soak with 30-minute warmup:
 
 ```sh
-python3 tests/e2e/run_query_memory.py intel --image LOCAL_CANDIDATE --baseline-image LOCAL_BASELINE
+python3 tests/e2e/run_query_memory.py intel --image LOCAL_CANDIDATE --baseline-image LOCAL_BASELINE --soak-seconds 10800 --warmup-seconds 1800
 ```
 
-A new package version and separate deployment approval are required before
-publishing or installing this candidate. Preparing or testing it never grants
-permission to restart a running Frigate instance.
+The soak seeds 50,000 synthetic historical segments and 20,000 event rows,
+alternates current and historical API reads, uses sensitive fixture-only motion
+settings and a moving box on a static background to keep CPU detection active,
+and repeatedly expires generated tracks with real classifier crops. It verifies
+fresh recording files every 30 seconds and records anonymous PSS/RSS by PID
+and process start time. A five-minute generated-video ring preserves the
+baseline media marker while bounding temporary storage. Post-warmup acceptance
+requires no Frigate process replacement, per-process median growth at most
+16 MiB and fitted growth at most 2 MiB/hour. These are workload-specific gates,
+not proof that no leak is possible. Host headroom and a 256 MiB combined diagnostic
+file budget guard the soak. Generated footage and database live only in the
+fixture. GPU/NPU behavior, LPR accuracy and actual camera workload require
+separate qualification and a separately approved production canary.
+
+A new package version, qualified source revision, and explicit deployment
+approval are required before publishing or installing this candidate.
 
 ### Qualification
 

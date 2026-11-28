@@ -1,0 +1,12 @@
+--- a/frigate/track/norfair_tracker.py
++++ b/frigate/track/norfair_tracker.py
+@@ -314,6 +314,9 @@
+ 
+         del self.tracked_objects[id]
+         del self.disappeared[id]
++        self.positions.pop(id, None)
++        self.stationary_box_history.pop(id, None)
++        self.stationary_classifier.discard(id)
+ 
+         # only manually deregister objects from norfair's list if max_frames is defined
+         if (

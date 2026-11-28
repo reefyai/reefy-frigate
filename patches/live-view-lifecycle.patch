@@ -1,0 +1,154 @@
+--- a/frigate/output/camera.py
++++ b/frigate/output/camera.py
+@@ -4,6 +4,7 @@
+ import queue
+ import subprocess as sp
+ import threading
++import time
+ from multiprocessing.synchronize import Event as MpEvent
+ from typing import Any
+ 
+@@ -77,7 +78,11 @@
+             return False
+ 
+     def exit(self) -> None:
+-        self.process.terminate()
++        if self.process.poll() is None:
++            try:
++                self.process.terminate()
++            except ProcessLookupError:
++                pass
+ 
+         try:
+             self.process.communicate(timeout=30)
+@@ -92,6 +97,8 @@
+                 self.__write(frame)
+             except queue.Empty:
+                 pass
++            except (BrokenPipeError, OSError):
++                break
+ 
+         self.exit()
+ 
+@@ -138,6 +145,8 @@
+ 
+ 
+ class JsmpegCamera:
++    IDLE_SECONDS = 60
++
+     def __init__(
+         self,
+         config: CameraConfig,
+@@ -146,39 +155,94 @@
+         websocket_server: Any,
+     ) -> None:
+         self.config = config
++        self.frigate_config = frigate_config
++        self.stop_event = stop_event
++        self.websocket_server = websocket_server
++        self.converter: FFMpegConverter | None = None
++        self.broadcaster: BroadcastThread | None = None
++        self.converter_stop = threading.Event()
+         self.input: queue.Queue[bytes] = queue.Queue(maxsize=config.detect.fps)
++        self.last_write = 0.0
++
++    def _start(self) -> None:
++        self.converter_stop = threading.Event()
++        self.input = queue.Queue(maxsize=self.config.detect.fps)
+         width = int(
+-            config.live.height * (config.frame_shape[1] / config.frame_shape[0])
++            self.config.live.height
++            * (self.config.frame_shape[1] / self.config.frame_shape[0])
+         )
+         self.converter = FFMpegConverter(
+-            config.name or "",
+-            config.ffmpeg,
++            self.config.name or "",
++            self.config.ffmpeg,
+             self.input,
+-            stop_event,
+-            config.frame_shape[1],
+-            config.frame_shape[0],
++            self.converter_stop,
++            self.config.frame_shape[1],
++            self.config.frame_shape[0],
+             width,
+-            config.live.height,
+-            config.live.quality,
++            self.config.live.height,
++            self.config.live.quality,
+         )
+         self.broadcaster = BroadcastThread(
+-            config.name or "",
++            self.config.name or "",
+             self.converter,
+-            websocket_server,
+-            stop_event,
+-            frigate_config,
+-        )
+-
++            self.websocket_server,
++            self.converter_stop,
++            self.frigate_config,
++        )
+         self.converter.start()
+         self.broadcaster.start()
+ 
+     def write_frame(self, frame_bytes: bytes) -> None:
++        if self.stop_event.is_set():
++            return
++        if self.converter is not None and self.converter.process.poll() is not None:
++            if not self.stop():
++                return
++        if self.converter is None:
++            self._start()
++        self.last_write = time.monotonic()
+         try:
+             self.input.put_nowait(frame_bytes)
+         except queue.Full:
+-            # drop frames if queue is full
+             pass
+ 
+-    def stop(self) -> None:
+-        self.converter.join()
+-        self.broadcaster.join()
++    def expire_idle(self, now: float) -> None:
++        if self.converter is not None and now - self.last_write >= self.IDLE_SECONDS:
++            self.stop()
++
++    def stop(self) -> bool:
++        if self.converter is None:
++            return True
++        converter, broadcaster = self.converter, self.broadcaster
++        self.converter_stop.set()
++        try:
++            self.input.put_nowait(b"")
++        except queue.Full:
++            pass
++        # Interrupt a writer blocked on stdin and a reader blocked on stdout.
++        if converter.process.poll() is None:
++            try:
++                converter.process.terminate()
++            except ProcessLookupError:
++                pass
++        converter.join(timeout=2)
++        if converter.is_alive():
++            converter.process.kill()
++            converter.join(timeout=2)
++        if broadcaster is not None:
++            broadcaster.join(timeout=5)
++        if converter.is_alive() or (broadcaster is not None and broadcaster.is_alive()):
++            # Keep ownership rather than creating another thread for a blocked
++            # client. Retry after its socket operation completes.
++            logger.warning(
++                "Live-view encoder for %s is still stopping", self.config.name
++            )
++            return False
++        self.converter = None
++        self.broadcaster = None
++        while True:
++            try:
++                self.input.get_nowait()
++            except queue.Empty:
++                break
++        return True

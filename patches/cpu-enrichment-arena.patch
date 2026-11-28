@@ -1,0 +1,43 @@
+--- a/frigate/detectors/detection_runners.py
++++ b/frigate/detectors/detection_runners.py
+@@ -25,7 +25,9 @@
+     return machine in ("aarch64", "arm64", "armv8", "armv7l")
+ 
+ 
+-def get_ort_session_options(model_type: str | None = None) -> ort.SessionOptions | None:
++def get_ort_session_options(
++    model_type: str | None = None, *, cpu: bool = False
++) -> ort.SessionOptions | None:
+     """Get ONNX Runtime session options with appropriate settings.
+ 
+     Args:
+@@ -45,10 +47,17 @@
+         # aggressive optimizations create or expect nodes that don't exist
+         level = ort.GraphOptimizationLevel.ORT_ENABLE_BASIC
+     else:
++        level = None
++
++    cpu_enrichment = cpu and model_type in {m.value for m in EnrichmentModelTypeEnum}
++    if level is None and not cpu_enrichment:
+         return None
+ 
+     sess_options = ort.SessionOptions()
+-    sess_options.graph_optimization_level = level
++    if level is not None:
++        sess_options.graph_optimization_level = level
++    if cpu_enrichment:
++        sess_options.enable_cpu_mem_arena = False
+     return sess_options
+ 
+ 
+@@ -634,7 +643,9 @@
+     return ONNXModelRunner(
+         ort.InferenceSession(
+             model_path,
+-            sess_options=get_ort_session_options(model_type),
++            sess_options=get_ort_session_options(
++                model_type, cpu=providers[0] == "CPUExecutionProvider"
++            ),
+             providers=providers,
+             provider_options=options,
+         ),

@@ -1,0 +1,49 @@
+--- a/frigate/output/output.py
++++ b/frigate/output/output.py
+@@ -5,6 +5,7 @@
+ import os
+ import shutil
+ import threading
++import time
+ from multiprocessing.synchronize import Event as MpEvent
+ from wsgiref.simple_server import make_server
+ 
+@@ -102,9 +103,13 @@
+         birdseye: Birdseye | None,
+     ) -> None:
+         camera_config = self.config.cameras[camera]
+-        jsmpeg_cameras[camera] = JsmpegCamera(
+-            camera_config, self.config, self.stop_event, websocket_server
+-        )
++        if camera in jsmpeg_cameras:
++            jsmpeg_cameras[camera].stop()
++            jsmpeg_cameras[camera].config = camera_config
++        else:
++            jsmpeg_cameras[camera] = JsmpegCamera(
++                camera_config, self.config, self.stop_event, websocket_server
++            )
+         preview_recorders[camera] = PreviewRecorder(camera_config)
+         preview_write_times[camera] = 0
+ 
+@@ -151,6 +156,7 @@
+         preview_write_times: dict[str, float] = {}
+         failed_frame_requests: dict[str, int] = {}
+         last_disabled_cam_check = datetime.datetime.now().timestamp()
++        next_live_idle_check = time.monotonic()
+ 
+         move_preview_frames("cache")
+ 
+@@ -198,6 +204,13 @@
+                             preview_write_times,
+                             birdseye,
+                         )
++
++            # Tick even if every camera is offline and no frames arrive.
++            idle_now = time.monotonic()
++            if idle_now >= next_live_idle_check:
++                for live_camera in jsmpeg_cameras.values():
++                    live_camera.expire_idle(idle_now)
++                next_live_idle_check = idle_now + 5
+ 
+             _result = detection_subscriber.check_for_update(timeout=1)
+             if _result is None:

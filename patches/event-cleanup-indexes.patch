@@ -19,3 +19,12 @@
          # check if vacuum needs to be run
          if os.path.exists(f"{CONFIG_DIR}/.vacuum"):
              with open(f"{CONFIG_DIR}/.vacuum") as f:
+@@ -261,7 +273,7 @@
+             self.config.database.path,
+             pragmas={
+                 "auto_vacuum": "FULL",  # Does not defragment database
+-                "cache_size": -512 * 1000,  # 512MB of cache,
++                "cache_size": -128 * 1024,  # 128 MiB per connection,
+                 "synchronous": "NORMAL",  # Safe when using WAL https://www.sqlite.org/pragma.html#pragma_synchronous
+             },
+             timeout=max(

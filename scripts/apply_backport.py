@@ -11,6 +11,13 @@ BACKPORTS = (
     ('recordings-query.json', 'recordings-query.patch'),
     ('event-cleanup-query.json', 'event-cleanup-query.patch'),
     ('event-cleanup-indexes.json', 'event-cleanup-indexes.patch'),
+    ('tracker-lifecycle.json', 'tracker-lifecycle.patch'),
+    ('stationary-lifecycle.json', 'stationary-lifecycle.patch'),
+    ('camera-disable-lifecycle.json', 'camera-disable-lifecycle.patch'),
+    ('cpu-enrichment-arena.json', 'cpu-enrichment-arena.patch'),
+    ('cpu-arena-provider-options.json', 'cpu-arena-provider-options.patch'),
+    ('live-view-lifecycle.json', 'live-view-lifecycle.patch'),
+    ('live-view-idle-check.json', 'live-view-idle-check.patch'),
 )
 
 
