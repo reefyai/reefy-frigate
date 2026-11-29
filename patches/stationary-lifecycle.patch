@@ -1,0 +1,23 @@
+--- a/frigate/track/stationary_classifier.py
++++ b/frigate/track/stationary_classifier.py
+@@ -106,6 +106,20 @@
+         # Pre-compute Hanning window for phase correlation
+         hann = np.hanning(self.CROP_SIZE).astype(np.float64)
+         self._hann2d = np.outer(hann, hann)
++
++    def discard(self, id: str) -> None:
++        """Release all state once this track has finally expired."""
++        self.anchor_crops.pop(id, None)
++        self.anchor_boxes.pop(id, None)
++        self.changed_counts.pop(id, None)
++        self.shift_histories.pop(id, None)
++
++    def clear(self) -> None:
++        """Release classifier state when camera tracking is cleared."""
++        self.anchor_crops.clear()
++        self.anchor_boxes.clear()
++        self.changed_counts.clear()
++        self.shift_histories.clear()
+ 
+     def reset(self, id: str) -> None:
+         logger.debug("StationaryMotionClassifier.reset: id=%s", id)

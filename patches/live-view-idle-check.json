@@ -1,0 +1,25 @@
+{
+  "origin": "Reefy memory lifecycle fix",
+  "source_path": "/opt/frigate/frigate/output/output.py",
+  "before_sha256": "182c780e39043e102260c967df53e75beb51d1ebd2d665c075b0d6d26b8be183",
+  "after_sha256": "f7fd97598ea1a4dda2abf6b3cf924e306fe9de0a04bc8bba3bd76332ef89c4ee",
+  "patch_sha256": "21686b9539d9f137aedc697359b6438377ec8ea12928f765adbc5cb09e5d80f7",
+  "replacements": [
+    {
+      "before": "import logging\nimport os\nimport shutil\nimport threading\nfrom multiprocessing.synchronize import Event as MpEvent\nfrom wsgiref.simple_server import make_server\n\nfrom ws4py.server.wsgirefserver import (\n",
+      "after": "import logging\nimport os\nimport shutil\nimport threading\nimport time\nfrom multiprocessing.synchronize import Event as MpEvent\nfrom wsgiref.simple_server import make_server\n\nfrom ws4py.server.wsgirefserver import (\n"
+    },
+    {
+      "before": "        preview_write_times: dict[str, float],\n        birdseye: Birdseye | None,\n    ) -> None:\n        camera_config = self.config.cameras[camera]\n        jsmpeg_cameras[camera] = JsmpegCamera(\n            camera_config, self.config, self.stop_event, websocket_server\n        )\n        preview_recorders[camera] = PreviewRecorder(camera_config)\n        preview_write_times[camera] = 0\n\n        if (\n",
+      "after": "        preview_write_times: dict[str, float],\n        birdseye: Birdseye | None,\n    ) -> None:\n        camera_config = self.config.cameras[camera]\n        if camera in jsmpeg_cameras:\n            jsmpeg_cameras[camera].stop()\n            jsmpeg_cameras[camera].config = camera_config\n        else:\n            jsmpeg_cameras[camera] = JsmpegCamera(\n                camera_config, self.config, self.stop_event, websocket_server\n            )\n        preview_recorders[camera] = PreviewRecorder(camera_config)\n        preview_write_times[camera] = 0\n\n        if (\n"
+    },
+    {
+      "before": "        preview_recorders: dict[str, PreviewRecorder] = {}\n        preview_write_times: dict[str, float] = {}\n        failed_frame_requests: dict[str, int] = {}\n        last_disabled_cam_check = datetime.datetime.now().timestamp()\n\n        move_preview_frames(\"cache\")\n\n        for camera, cam_config in self.config.cameras.items():\n",
+      "after": "        preview_recorders: dict[str, PreviewRecorder] = {}\n        preview_write_times: dict[str, float] = {}\n        failed_frame_requests: dict[str, int] = {}\n        last_disabled_cam_check = datetime.datetime.now().timestamp()\n        next_live_idle_check = time.monotonic()\n\n        move_preview_frames(\"cache\")\n\n        for camera, cam_config in self.config.cameras.items():\n"
+    },
+    {
+      "before": "                            preview_recorders,\n                            preview_write_times,\n                            birdseye,\n                        )\n\n            _result = detection_subscriber.check_for_update(timeout=1)\n            if _result is None:\n                continue\n",
+      "after": "                            preview_recorders,\n                            preview_write_times,\n                            birdseye,\n                        )\n\n            # Tick even if every camera is offline and no frames arrive.\n            idle_now = time.monotonic()\n            if idle_now >= next_live_idle_check:\n                for live_camera in jsmpeg_cameras.values():\n                    live_camera.expire_idle(idle_now)\n                next_live_idle_check = idle_now + 5\n\n            _result = detection_subscriber.check_for_update(timeout=1)\n            if _result is None:\n                continue\n"
+    }
+  ]
+}

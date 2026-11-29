@@ -15,7 +15,7 @@ class BackportSafety(unittest.TestCase):
         target=root/'opt/frigate/frigate/video/ffmpeg.py'
         target.parent.mkdir(parents=True)
         target.write_text('synthetic original\n')
-        states=['synthetic original\n','synthetic reset fixed\n','synthetic reconnect fixed\n']
+        states=['synthetic original\n']+['synthetic step '+str(i)+'\n' for i in range(1,len(module.BACKPORTS)+1)]
         for index,(metadata_name,patch_name) in enumerate(module.BACKPORTS):
             patch_bytes=('synthetic patch '+str(index)).encode()
             (root/'patches'/patch_name).write_bytes(patch_bytes)
@@ -27,18 +27,27 @@ class BackportSafety(unittest.TestCase):
             (root/'patches'/metadata_name).write_text(json.dumps(metadata))
         return target
 
-    def test_both_backports_apply_in_order(self):
+    def test_backports_apply_in_order(self):
         with tempfile.TemporaryDirectory() as directory:
             root=Path(directory);target=self.sequence_fixture(root)
             result=module.apply(root,root)
-            self.assertEqual(target.read_text(),'synthetic reconnect fixed\n')
-            self.assertEqual(len(result['backports']),2)
+            self.assertEqual(target.read_text(),'synthetic step '+str(len(module.BACKPORTS))+'\n')
+            self.assertEqual(len(result['backports']),len(module.BACKPORTS))
 
     def test_rejected_second_backport_preserves_original_source(self):
         with tempfile.TemporaryDirectory() as directory:
             root=Path(directory);target=self.sequence_fixture(root)
             original=target.read_bytes()
             (root/'patches/24002-config-subscriber.patch').write_text('altered second patch')
+            with self.assertRaisesRegex(ValueError,'Recorded upstream patch changed'):
+                module.apply(root,root)
+            self.assertEqual(target.read_bytes(),original)
+
+    def test_rejected_final_patch_preserves_original_source(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory);target=self.sequence_fixture(root)
+            original=target.read_bytes()
+            (root/'patches'/module.BACKPORTS[-1][1]).write_text('altered last patch')
             with self.assertRaisesRegex(ValueError,'Recorded upstream patch changed'):
                 module.apply(root,root)
             self.assertEqual(target.read_bytes(),original)

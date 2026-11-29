@@ -46,6 +46,8 @@ jobs:
         uses: ./.github/actions/docker-lab
       - name: Build pinned derivative
         run: python3 scripts/build_variant.py ${{ matrix.variant }}
+      - name: Verify memory lifecycles, queries, and synthetic recording upgrade
+        run: python3 tests/e2e/run_query_memory.py ${{ matrix.variant }}
       - name: Reproduce baseline and verify bounded fixed memory
         run: python3 tests/e2e/run_reset_memory.py ${{ matrix.variant }}
       - name: Reproduce reconnect subscriber growth and verify bounded recovery

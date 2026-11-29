@@ -1,0 +1,12 @@
+--- a/frigate/events/cleanup.py
++++ b/frigate/events/cleanup.py
+@@ -296,6 +296,9 @@
+                 )
+                 .where(
+                     Event.camera == name,
++                    # Both severity branches require end_time before their
++                    # cutoff. This common bound enables the camera/time index.
++                    Event.end_time < max(alert_expire_date, detection_expire_date),
+                     Event.retain_indefinitely == False,
+                     (
+                         (

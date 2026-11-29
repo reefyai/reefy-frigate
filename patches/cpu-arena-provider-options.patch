@@ -1,0 +1,31 @@
+--- a/frigate/util/model.py
++++ b/frigate/util/model.py
+@@ -321,14 +321,7 @@
+     requires_fp16: bool = False,
+ ) -> tuple[list[str], list[dict[str, Any]]]:
+     if force_cpu:
+-        return (
+-            ["CPUExecutionProvider"],
+-            [
+-                {
+-                    "enable_cpu_mem_arena": False,
+-                }
+-            ],
+-        )
++        return ["CPUExecutionProvider"], [{}]
+ 
+     providers = []
+     options = []
+@@ -396,11 +389,7 @@
+             )
+         elif provider == "CPUExecutionProvider":
+             providers.append(provider)
+-            options.append(
+-                {
+-                    "enable_cpu_mem_arena": False,
+-                }
+-            )
++            options.append({})
+         elif provider == "AzureExecutionProvider":
+             # Skip Azure provider - not typically available on local hardware
+             # and prevents fallback to OpenVINO when it's the first provider

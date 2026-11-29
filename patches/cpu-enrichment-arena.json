@@ -1,0 +1,21 @@
+{
+  "origin": "Adapted upstream PR #25003: https://github.com/blakeblackshear/frigate/pull/25003",
+  "source_path": "/opt/frigate/frigate/detectors/detection_runners.py",
+  "before_sha256": "bb74708a0f3da0404afe72104a3aab79c655e68e3c0641b1425eeb7550d75d91",
+  "after_sha256": "2bd2277d30ee7050317508e236581211db7c865196b45d60a9805a545e21438a",
+  "patch_sha256": "b3385d863f791c81ba62dd1f7022c3aaaf8490fc09f275535fae46c481270bce",
+  "replacements": [
+    {
+      "before": "    machine = platform.machine().lower()\n    return machine in (\"aarch64\", \"arm64\", \"armv8\", \"armv7l\")\n\n\ndef get_ort_session_options(model_type: str | None = None) -> ort.SessionOptions | None:\n    \"\"\"Get ONNX Runtime session options with appropriate settings.\n\n    Args:\n        model_type: Model being loaded, used to pin its graph optimization level.\n",
+      "after": "    machine = platform.machine().lower()\n    return machine in (\"aarch64\", \"arm64\", \"armv8\", \"armv7l\")\n\n\ndef get_ort_session_options(\n    model_type: str | None = None, *, cpu: bool = False\n) -> ort.SessionOptions | None:\n    \"\"\"Get ONNX Runtime session options with appropriate settings.\n\n    Args:\n        model_type: Model being loaded, used to pin its graph optimization level.\n"
+    },
+    {
+      "before": "    elif model_type == EnrichmentModelTypeEnum.jina_v1.value:\n        # aggressive optimizations create or expect nodes that don't exist\n        level = ort.GraphOptimizationLevel.ORT_ENABLE_BASIC\n    else:\n        return None\n\n    sess_options = ort.SessionOptions()\n    sess_options.graph_optimization_level = level\n    return sess_options\n\n\n# Import OpenVINO only when needed to avoid circular dependencies\n",
+      "after": "    elif model_type == EnrichmentModelTypeEnum.jina_v1.value:\n        # aggressive optimizations create or expect nodes that don't exist\n        level = ort.GraphOptimizationLevel.ORT_ENABLE_BASIC\n    else:\n        level = None\n\n    cpu_enrichment = cpu and model_type in {m.value for m in EnrichmentModelTypeEnum}\n    if level is None and not cpu_enrichment:\n        return None\n\n    sess_options = ort.SessionOptions()\n    if level is not None:\n        sess_options.graph_optimization_level = level\n    if cpu_enrichment:\n        sess_options.enable_cpu_mem_arena = False\n    return sess_options\n\n\n# Import OpenVINO only when needed to avoid circular dependencies\n"
+    },
+    {
+      "before": "\n    return ONNXModelRunner(\n        ort.InferenceSession(\n            model_path,\n            sess_options=get_ort_session_options(model_type),\n            providers=providers,\n            provider_options=options,\n        ),\n        model_type=model_type,\n",
+      "after": "\n    return ONNXModelRunner(\n        ort.InferenceSession(\n            model_path,\n            sess_options=get_ort_session_options(\n                model_type, cpu=providers[0] == \"CPUExecutionProvider\"\n            ),\n            providers=providers,\n            provider_options=options,\n        ),\n        model_type=model_type,\n"
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "origin": "Reefy memory lifecycle fix",
+  "source_path": "/opt/frigate/frigate/video/detect.py",
+  "before_sha256": "8232f95d2828dcf26182e0666f8a8ff49ed4c19384222bd87837bb98f2be8bb0",
+  "after_sha256": "3e65d95d504d24daff3d6fb38c1b6ca426c6ae417e428765117956cbb24f13b5",
+  "patch_sha256": "bec40062cdcce7dd5d10f0e38517d43b35610dad1cc141307ec0db093d3d5d87",
+  "replacements": [
+    {
+      "before": "            object_tracker.disappeared.clear()\n            object_tracker.stationary_box_history.clear()\n            object_tracker.positions.clear()\n            object_tracker.track_id_map.clear()\n\n            # Clear internal norfair states\n            for trackers_by_type in object_tracker.trackers.values():\n                for tracker in trackers_by_type.values():\n",
+      "after": "            object_tracker.disappeared.clear()\n            object_tracker.stationary_box_history.clear()\n            object_tracker.positions.clear()\n            object_tracker.track_id_map.clear()\n            object_tracker.stationary_classifier.clear()\n\n            # Clear internal norfair states\n            for trackers_by_type in object_tracker.trackers.values():\n                for tracker in trackers_by_type.values():\n"
+    }
+  ]
+}
