@@ -26,41 +26,42 @@ def main():
         else ROOT / "e2e-artifacts" / ("region-grid-" + args.variant)
     )
     output.mkdir(parents=True, exist_ok=True)
-    result = subprocess.run(
-        [
-            "docker",
-            "run",
-            "--rm",
-            "--network=none",
-            "--read-only",
-            "--cap-drop=ALL",
-            "--security-opt",
-            "no-new-privileges",
-            "--memory=1g",
-            "--memory-swap=1g",
-            "--cpus=1",
-            "--pids-limit=128",
-            "--tmpfs",
-            "/tmp:rw,noexec,nosuid,size=256m",
-            "--tmpfs",
-            "/config:rw,noexec,nosuid,size=32m",
-            "-e",
-            "HF_HOME=/tmp/huggingface",
-            "-v",
-            str(ROOT / "tests/e2e") + ":/qualification:ro",
-            "--entrypoint",
-            "python3",
-            image,
-            "/qualification/region_grid_contract.py",
-        ],
-        text=True,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        timeout=180,
-    )
-    (output / "contracts.log").write_text(result.stdout)
-    print(result.stdout)
-    result.check_returncode()
+    for contract in ("region_grid_contract.py", "preview_path_contract.py"):
+        result = subprocess.run(
+            [
+                "docker",
+                "run",
+                "--rm",
+                "--network=none",
+                "--read-only",
+                "--cap-drop=ALL",
+                "--security-opt",
+                "no-new-privileges",
+                "--memory=1g",
+                "--memory-swap=1g",
+                "--cpus=1",
+                "--pids-limit=128",
+                "--tmpfs",
+                "/tmp:rw,noexec,nosuid,size=256m",
+                "--tmpfs",
+                "/config:rw,noexec,nosuid,size=32m",
+                "-e",
+                "HF_HOME=/tmp/huggingface",
+                "-v",
+                str(ROOT / "tests/e2e") + ":/qualification:ro",
+                "--entrypoint",
+                "python3",
+                image,
+                "/qualification/" + contract,
+            ],
+            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            timeout=180,
+        )
+        (output / (contract + ".log")).write_text(result.stdout)
+        print(result.stdout)
+        result.check_returncode()
     recording = [
         sys.executable,
         str(ROOT / "tests/e2e/run_query_memory.py"),

@@ -145,6 +145,24 @@ backup-restored rollback, preserving configuration, database markers and media.
 Tests use generated metadata in capped disposable containers without production
 mounts or camera devices. Both Intel and NVIDIA release gates run this contract.
 
+### Preview filename reference leak (staged, not deployed)
+
+The output investigation reproduced OpenCV 4.11 retaining one Python reference
+per preview filename. This is upstream [OpenCV #28046](https://github.com/opencv/opencv/issues/28046),
+fixed by [#28047](https://github.com/opencv/opencv/pull/28047) for the 4.13.0 milestone.
+The pinned Frigate images still contain OpenCV 4.11. The workaround encodes each
+preview with `cv2.imencode` using the same WebP codec, pixels and quality, then
+writes that buffer through Python. This avoids the leaking OpenCV filesystem
+argument conversion without upgrading inference/acceleration dependencies.
+File and encoding failures retain the existing logged-failure behavior.
+
+The release gate reproduces the pinned writer's reference leak, verifies no
+filename retention in the candidate, compares exact WebP bytes at every quality,
+checks encoding/write failures, and measures bounded Python heap against the old
+writer. This fixes the demonstrated preview-path leak; it does not assert that
+all OpenCV filesystem callers elsewhere in Frigate are fixed. Remove the
+workaround after qualifying an upstream Frigate/OpenCV update containing #28047.
+
 ### Qualification
 
 Pull requests from this repository and manual checks run on self-hosted

@@ -20,6 +20,7 @@ BACKPORTS = (
     ('live-view-idle-check.json', 'live-view-idle-check.patch'),
     ('region-grid-statistics.json', 'region-grid-statistics.patch'),
     ('region-grid-overlay.json', 'region-grid-overlay.patch'),
+    ('preview-path-reference.json', 'preview-path-reference.patch'),
 )
 
 

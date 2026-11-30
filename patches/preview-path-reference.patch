@@ -1,0 +1,33 @@
+--- a/frigate/output/preview.py
++++ b/frigate/output/preview.py
+@@ -365,15 +365,27 @@
+         )
+         cache_path = get_cache_image_name(self.camera_name, frame_time)
+ 
+-        if not cv2.imwrite(
+-            cache_path,
++        # OpenCV 4.11 leaks a Python reference for every filename passed to
++        # imwrite (upstream #28046). Encode with the same codec and quality,
++        # then let Python own the filename and file lifetime.
++        success, encoded = cv2.imencode(
++            f".{PREVIEW_FRAME_TYPE}",
+             small_frame,
+             [
+                 int(cv2.IMWRITE_WEBP_QUALITY),
+                 PREVIEW_QUALITY_WEBP[self.config.record.preview.quality],
+             ],
+-        ):
++        )
++        if not success:
+             logger.error("Failed to write preview frame to %s", cache_path)
++            return
++
++        try:
++            with open(cache_path, "wb") as cache_file:
++                cache_file.write(encoded)
++        except OSError:
++            logger.error("Failed to write preview frame to %s", cache_path)
++
+ 
+     def write_data(
+         self,
