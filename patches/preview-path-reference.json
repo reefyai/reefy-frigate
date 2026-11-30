@@ -1,0 +1,13 @@
+{
+  "origin": "Work around OpenCV 4.11 PyOS_FSPath reference leak; upstream opencv/opencv#28046 and fix#28047",
+  "source_path": "/opt/frigate/frigate/output/preview.py",
+  "before_sha256": "3428152c4a911865ccf1898932fecfaa59d4af9bf6fb60cd8bcab0e4d51ce511",
+  "after_sha256": "3840ef56bc5c18755c18330b8b02145ed474b1c0b382bbfcedf8dcf9600b400c",
+  "patch_sha256": "26975a019a5ddfb99de7c11e5c5120749172cc8384aa500b99045a98154ae1c5",
+  "replacements": [
+    {
+      "before": "        if not cv2.imwrite(\n            cache_path,\n            small_frame,\n            [\n                int(cv2.IMWRITE_WEBP_QUALITY),\n                PREVIEW_QUALITY_WEBP[self.config.record.preview.quality],\n            ],\n        ):\n            logger.error(\"Failed to write preview frame to %s\", cache_path)\n",
+      "after": "        # OpenCV 4.11 leaks a Python reference for every filename passed to\n        # imwrite (upstream #28046). Encode with the same codec and quality,\n        # then let Python own the filename and file lifetime.\n        success, encoded = cv2.imencode(\n            f\".{PREVIEW_FRAME_TYPE}\",\n            small_frame,\n            [\n                int(cv2.IMWRITE_WEBP_QUALITY),\n                PREVIEW_QUALITY_WEBP[self.config.record.preview.quality],\n            ],\n        )\n        if not success:\n            logger.error(\"Failed to write preview frame to %s\", cache_path)\n            return\n\n        try:\n            with open(cache_path, \"wb\") as cache_file:\n                cache_file.write(encoded)\n        except OSError:\n            logger.error(\"Failed to write preview frame to %s\", cache_path)\n\n"
+    }
+  ]
+}

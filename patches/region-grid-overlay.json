@@ -1,0 +1,21 @@
+{
+  "origin": "Reefy compact region-grid population statistics; full history counts/mean/population variance retained",
+  "source_path": "/opt/frigate/frigate/api/media.py",
+  "before_sha256": "5546d3e6abf99bb837caf0e7ac2f2025da55e414279bf620babf29f6a1dcbb5b",
+  "after_sha256": "3c291d9fcaed339c8327e47d31e95807f73b94a01a5d1b1f40908e5225f50083",
+  "patch_sha256": "ed2592140bc415cbe91c949416871cb17cd9cf7c9b12ea608f34e9f448161fce",
+  "replacements": [
+    {
+      "before": "from frigate.util.object import create_empty_regions_grid",
+      "after": "from frigate.util.object import create_empty_regions_grid, region_sample_count"
+    },
+    {
+      "before": "if len(cell[\"sizes\"]) == 0:",
+      "after": "if region_sample_count(cell) == 0:"
+    },
+    {
+      "before": "f\"#: {len(cell['sizes'])}\"",
+      "after": "f\"#: {region_sample_count(cell)}\""
+    }
+  ]
+}

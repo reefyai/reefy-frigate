@@ -1,0 +1,233 @@
+--- a/frigate/util/object.py
++++ b/frigate/util/object.py
+@@ -35,9 +35,77 @@
+ GRID_SIZE = 8
+ 
+ 
++def region_sample_count(cell: dict[str, Any]) -> int:
++    """Read the population size from either persisted grid format."""
++    if "sample_count" in cell:
++        return int(cell["sample_count"])
++    return len(cell.get("sizes", ()))
++
++
+ def create_empty_regions_grid() -> list[list[dict[str, Any]]]:
+-    """Create a region grid with no learned sizes."""
+-    return [[{"sizes": []} for _ in range(GRID_SIZE)] for _ in range(GRID_SIZE)]
++    """Create a fixed-size grid of empty population statistics."""
++    return [
++        [
++            {"sample_count": 0, "mean": 0.0, "m2": 0.0, "std_dev": 0.0, "x": x, "y": y}
++            for y in range(GRID_SIZE)
++        ]
++        for x in range(GRID_SIZE)
++    ]
++
++
++def compact_regions_grid(grid: list[list[dict[str, Any]]]) -> list[list[dict[str, Any]]]:
++    """Preserve learned populations without retaining their individual samples.
++
++    Legacy grids already store the population mean and standard deviation.
++    Recover the second central moment once, then update it with Welford's
++    algorithm. This preserves all observations rather than truncating history.
++    """
++    compact = create_empty_regions_grid()
++    for x, row in enumerate(grid):
++        for y, cell in enumerate(row):
++            count = region_sample_count(cell)
++            if not count:
++                continue
++            if "mean" in cell and "std_dev" in cell:
++                mean = float(cell["mean"])
++                std_dev = float(cell["std_dev"])
++            else:
++                # Also accept legacy grids written before statistics were added.
++                mean = float(np.mean(cell["sizes"]))
++                std_dev = float(np.std(cell["sizes"]))
++            compact[x][y].update(
++                sample_count=count,
++                mean=mean,
++                std_dev=std_dev,
++                m2=float(cell.get("m2", count * std_dev * std_dev)),
++            )
++    return compact
++
++
++def update_region_size(cell: dict[str, Any], size: float) -> None:
++    """Update population moments in constant space, including repeated samples."""
++    count = cell["sample_count"] + 1
++    delta = size - cell["mean"]
++    mean = cell["mean"] + delta / count
++    m2 = cell["m2"] + delta * (size - mean)
++    cell.update(
++        sample_count=count,
++        mean=mean,
++        m2=m2,
++        std_dev=math.sqrt(max(0.0, m2 / count)),
++    )
++
++
++def save_regions_grid(name: str, grid: list[list[dict[str, Any]]], last_update: float) -> None:
++    """Persist a compact grid using the existing atomic camera upsert."""
++    region = {
++        Regions.camera: name,
++        Regions.grid: grid,
++        Regions.last_update: last_update,
++    }
++    Regions.insert(region).on_conflict(
++        conflict_target=[Regions.camera], update=region
++    ).execute()
+ 
+ 
+ def get_camera_regions_grid(
+@@ -45,63 +113,53 @@
+     detect: DetectConfig,
+     min_region_size: int,
+ ) -> list[list[dict[str, Any]]]:
+-    """Build a grid of expected region sizes for a camera."""
+-    # get grid from db if available
++    """Build a bounded grid while preserving all learned population statistics."""
++    migrated = False
+     try:
+         regions: Regions = Regions.select().where(Regions.camera == name).get()
+-        grid = regions.grid
++        legacy_grid = regions.grid
++        migrated = any("sizes" in cell for row in legacy_grid for cell in row)
++        grid = compact_regions_grid(legacy_grid)
+         last_update = regions.last_update
++        # Do not keep raw histories alive during the following query and IPC.
++        del legacy_grid, regions
+     except DoesNotExist:
+         grid = create_empty_regions_grid()
+         last_update = 0
+ 
+-    # get events for timeline entries
+     events = (
+         Event.select(Event.id)
+         .where(Event.camera == name)
+         .where((Event.false_positive == None) | (Event.false_positive == False))
+         .where(Event.start_time > last_update)
+     )
+-
+     event_count = events.count()
+     logger.debug(f"Found {event_count} new events for {name}")
+ 
+-    # no new events, return as is
+     if event_count == 0:
++        if migrated:
++            # Migrate even quiet cameras, without advancing the learning watermark.
++            save_regions_grid(name, grid, last_update)
+         return grid
+ 
+     new_update = datetime.datetime.now().timestamp()
+     timeline = (
+-        Timeline.select(
+-            *[
+-                Timeline.camera,
+-                Timeline.source,
+-                Timeline.data,
+-            ]
+-        )
++        Timeline.select(Timeline.camera, Timeline.source, Timeline.data)
+         .where(Timeline.source_id << events)
+         .limit(10000)
+         .dicts()
+-    )
+-
+-    logger.debug(f"Found {len(timeline)} new entries for {name}")
+-
++        .iterator()
++    )
+     width = detect.width
+     height = detect.height
+-
++    entry_count = 0
+     for t in timeline:
++        entry_count += 1
+         if t.get("source") != "tracked_object":
+             continue
+-
+         box = t["data"]["box"]
+-
+-        # calculate centroid position
+-        x = box[0] + (box[2] / 2)
+-        y = box[1] + (box[3] / 2)
+-
+-        x_pos = int(x * GRID_SIZE)
+-        y_pos = int(y * GRID_SIZE)
+-
++        x_pos = int((box[0] + box[2] / 2) * GRID_SIZE)
++        y_pos = int((box[1] + box[3] / 2) * GRID_SIZE)
+         calculated_region = calculate_region(
+             (height, width),
+             box[0] * width,
+@@ -111,41 +169,12 @@
+             min_region_size,
+             1.35,
+         )
+-        # save width of region to grid as relative
+-        grid[x_pos][y_pos]["sizes"].append(
+-            (calculated_region[2] - calculated_region[0]) / width
++        update_region_size(
++            grid[x_pos][y_pos], (calculated_region[2] - calculated_region[0]) / width
+         )
+ 
+-    for x in range(GRID_SIZE):
+-        for y in range(GRID_SIZE):
+-            cell = grid[x][y]
+-
+-            if len(cell["sizes"]) == 0:
+-                continue
+-
+-            std_dev = np.std(cell["sizes"])
+-            mean = np.mean(cell["sizes"])
+-            logger.debug(f"std dev: {std_dev} mean: {mean}")
+-            cell["x"] = x
+-            cell["y"] = y
+-            cell["std_dev"] = std_dev
+-            cell["mean"] = mean
+-
+-    # update db with new grid
+-    region = {
+-        Regions.camera: name,
+-        Regions.grid: grid,
+-        Regions.last_update: new_update,
+-    }
+-    (
+-        Regions.insert(region)
+-        .on_conflict(
+-            conflict_target=[Regions.camera],
+-            update=region,
+-        )
+-        .execute()
+-    )
+-
++    logger.debug(f"Found {entry_count} new entries for {name}")
++    save_regions_grid(name, grid, new_update)
+     return grid
+ 
+ 
+@@ -184,7 +213,7 @@
+     cell = region_grid[grid_x][grid_y]
+ 
+     # if there is no known data, use original region calculation
+-    if not cell or not cell["sizes"]:
++    if not cell or not region_sample_count(cell):
+         return box
+ 
+     # convert the calculated region size to relative
+@@ -462,12 +491,12 @@
+     """Get a list of regions to run on startup."""
+     # return 8 most popular regions for the camera
+     all_cells = np.concatenate(region_grid).flat
+-    startup_cells = sorted(all_cells, key=lambda c: len(c["sizes"]), reverse=True)[0:8]
++    startup_cells = sorted(all_cells, key=region_sample_count, reverse=True)[0:8]
+     regions = []
+ 
+     for cell in startup_cells:
+         # rest of the cells are empty
+-        if not cell["sizes"]:
++        if not region_sample_count(cell):
+             break
+ 
+         x = frame_shape[1] / GRID_SIZE * (0.5 + cell["x"])

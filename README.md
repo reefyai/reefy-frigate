@@ -102,6 +102,67 @@ separate qualification and a separately approved production canary.
 A new package version, qualified source revision, and explicit deployment
 approval are required before publishing or installing this candidate.
 
+### Bounded learned region grids (staged, not deployed)
+
+The next candidate stores six scalar values per 8×8 grid cell: sample count,
+mean, second central moment, population standard deviation, and coordinates.
+Daily refreshes update these statistics in constant space instead of appending
+raw samples forever. Counts still rank startup regions; the same means and
+standard deviations still size detection regions. The grid image overlay uses
+the preserved population count. No historical population is truncated and no
+camera quality, frame rate, retention or inference setting is reduced.
+
+Existing JSON grids migrate atomically through the normal camera-grid upsert,
+including cameras with no new events. A quiet migration preserves the existing
+learning watermark. New timeline rows retain the existing filters and 10,000-row
+limit and stream through the query iterator. Startup and refresh IPC carry only
+compact grids; the main process and camera workers no longer retain millions
+of raw float values. Reading a legacy row still requires a one-time JSON decode;
+this does not promise an immediate RSS reduction in an already-running process.
+Online floating-point updates are mathematically equivalent population moments,
+with normal floating-point rounding differences; they are not bitwise identical
+variance calculations for all possible future samples.
+
+The compact JSON format is not understood by old Frigate releases. **Before an
+approved production update**, preserve the legacy learned rows privately using
+`python3 scripts/region_grid_backup.py /config/frigate.db PRIVATE_BACKUP.sql`.
+This reads one SQLite snapshot, publishes an atomic mode-0600 SQL export, refuses
+overwrite, and never changes Frigate or its database. Do not commit or upload the
+export. A rollback requires Frigate to be stopped and restoration of these grid
+rows before starting the old image; the SQL touches only backed-up grid rows,
+not recordings, events, configuration or other tables. Back up the full database
+with the existing upgrade procedure as well. No migration, publication, app
+update or production restart has been performed by preparing this candidate.
+
+`tests/e2e/run_region_grid.py VARIANT --image LOCAL_CANDIDATE` verifies actual
+installed source, quiet-camera and repeated migration, write-failure atomicity,
+100,000 online updates against full-history NumPy statistics, a 500,000-update
+heap bound with an old-history negative control, 30,000 bounding-box
+comparisons and 120 startup rankings, byte-identical JPEG overlays and clearing,
+and fifty real dispatcher/ZeroMQ refreshes of a generated million-sample grid.
+It also records and decodes generated video through baseline, migration and
+backup-restored rollback, preserving configuration, database markers and media.
+Tests use generated metadata in capped disposable containers without production
+mounts or camera devices. Both Intel and NVIDIA release gates run this contract.
+
+### Preview filename reference leak (staged, not deployed)
+
+The output investigation reproduced OpenCV 4.11 retaining one Python reference
+per preview filename. This is upstream [OpenCV #28046](https://github.com/opencv/opencv/issues/28046),
+fixed by [#28047](https://github.com/opencv/opencv/pull/28047) for the 4.13.0 milestone.
+The pinned Frigate images still contain OpenCV 4.11. The workaround encodes each
+preview with `cv2.imencode` using the same WebP codec, pixels and quality, then
+writes that buffer through Python. This avoids the leaking OpenCV filesystem
+argument conversion without upgrading inference/acceleration dependencies.
+File and encoding failures retain the existing logged-failure behavior.
+
+The release gate reproduces the pinned writer's reference leak, verifies no
+filename retention in the candidate, compares exact WebP bytes at every quality,
+checks encoding/write failures, and measures bounded Python heap against the old
+writer. This fixes the demonstrated preview-path leak; it does not assert that
+all OpenCV filesystem callers elsewhere in Frigate are fixed. Remove the
+workaround after qualifying an upstream Frigate/OpenCV update containing #28047.
+
 ### Qualification
 
 Pull requests from this repository and manual checks run on self-hosted
@@ -149,6 +210,13 @@ Repeat the variant commands with `nvidia`. Logs, measured memory, source hashes
 and upgrade evidence are retained as normal Actions artifacts. Hardware
 acceleration is qualified separately on dev devices with their existing apps,
 configuration and recordings preserved.
+
+For full release qualification, dispatch `release-check.yml` for the exact
+source branch with `full_memory_soak=true`. Both variants then run the existing
+three-hour generated-video memory soak with 30-minute warmup, in addition to all
+regression, migration and upgrade checks. Each job has a four-hour bound and
+publishes its source-addressed candidate only after the complete gate passes.
+Pull-request checks and ordinary dispatches retain the shorter default gate.
 
 ### Publication and promotion
 
