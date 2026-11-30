@@ -18,6 +18,8 @@ BACKPORTS = (
     ('cpu-arena-provider-options.json', 'cpu-arena-provider-options.patch'),
     ('live-view-lifecycle.json', 'live-view-lifecycle.patch'),
     ('live-view-idle-check.json', 'live-view-idle-check.patch'),
+    ('region-grid-statistics.json', 'region-grid-statistics.patch'),
+    ('region-grid-overlay.json', 'region-grid-overlay.patch'),
 )
 
 

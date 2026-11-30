@@ -1,0 +1,29 @@
+--- a/frigate/api/media.py
++++ b/frigate/api/media.py
+@@ -53,7 +53,7 @@
+ )
+ from frigate.util.image import get_image_from_recording, get_image_quality_params
+ from frigate.util.media import get_keyframe_before
+-from frigate.util.object import create_empty_regions_grid
++from frigate.util.object import create_empty_regions_grid, region_sample_count
+ 
+ logger = logging.getLogger(__name__)
+ 
+@@ -1016,7 +1016,7 @@
+             for y in range(grid_size):
+                 cell = grid[x][y]
+ 
+-                if len(cell["sizes"]) == 0:
++                if region_sample_count(cell) == 0:
+                     continue
+ 
+                 std_dev = round(cell["std_dev"] * width, 2)
+@@ -1033,7 +1033,7 @@
+                 )
+                 cv2.putText(
+                     frame,
+-                    f"#: {len(cell['sizes'])}",
++                    f"#: {region_sample_count(cell)}",
+                     (
+                         int(x * grid_coef * width + 10),
+                         int((y * grid_coef + 0.02) * height),

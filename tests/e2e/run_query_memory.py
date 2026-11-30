@@ -26,6 +26,8 @@ def main():
     parser.add_argument("--baseline-image")
     parser.add_argument("--output")
     parser.add_argument("--recording-only", action="store_true")
+    parser.add_argument("--region-grid-migration", action="store_true")
+    parser.add_argument("--name-prefix")
     parser.add_argument("--soak-seconds", type=int, default=0)
     parser.add_argument("--warmup-seconds", type=int, default=1800)
     args = parser.parse_args()
@@ -40,7 +42,7 @@ def main():
     )
     output.mkdir(parents=True, exist_ok=True)
     code = ROOT / "tests/e2e"
-    prefix = "frigate-query-qualification-" + uuid.uuid4().hex[:10]
+    prefix = args.name_prefix or "frigate-query-qualification-" + uuid.uuid4().hex[:10]
     limits = [
         "--network=none",
         "--cap-drop=ALL",
@@ -165,6 +167,20 @@ version: 0.18-0
         old_media = None
         config_sha = None
         for index, stage_image in enumerate((baseline, image, baseline)):
+            if index == 2 and args.region_grid_migration:
+                # Restore only synthetic grid rows, with the previous fixture stopped.
+                docker(
+                    "run",
+                    "--rm",
+                    *limits,
+                    "-v",
+                    str(data / "config") + ":/config",
+                    "--entrypoint",
+                    "python3",
+                    baseline,
+                    "-c",
+                    "import sqlite3,pathlib; c=sqlite3.connect('/config/frigate.db'); c.executescript(pathlib.Path('/config/legacy-regions.sql').read_text())",
+                )
             name = prefix + "-" + str(index)
             started = time.time()
             try:
@@ -189,6 +205,8 @@ version: 0.18-0
                     "HF_HOME=/tmp/huggingface",
                     "-v",
                     str(code) + ":/qualification:ro",
+                    "-v",
+                    str(ROOT / "scripts") + ":/qualification-scripts:ro",
                     "-v",
                     str(data / "config") + ":/config",
                     "-v",
@@ -241,6 +259,39 @@ version: 0.18-0
                         "-c",
                         "import sqlite3; c=sqlite3.connect('/config/frigate.db'); assert c.execute('SELECT value FROM synthetic_query_marker').fetchone()[0]=='preserved'; assert c.execute('PRAGMA integrity_check').fetchone()[0]=='ok'",
                     )
+                if args.region_grid_migration:
+                    if index == 0:
+                        docker(
+                            "exec",
+                            name,
+                            "python3",
+                            "-c",
+                            "import sqlite3,json,time,math; c=sqlite3.connect('/config/frigate.db'); g=[[{'sizes':[]} for _ in range(8)] for _ in range(8)]; g[0][0]={'sizes':[.4,.5,.6]*33333,'mean':.5,'std_dev':math.sqrt(2*.1*.1/3),'x':0,'y':0}; c.execute('INSERT INTO regions(camera,grid,last_update) VALUES (?,?,?) ON CONFLICT(camera) DO UPDATE SET grid=excluded.grid,last_update=excluded.last_update',('synthetic_live',json.dumps(g),time.time())); c.commit()",
+                        )
+                        docker(
+                            "exec",
+                            name,
+                            "python3",
+                            "/qualification-scripts/region_grid_backup.py",
+                            "/config/frigate.db",
+                            "/config/legacy-regions.sql",
+                        )
+                    elif index == 1:
+                        docker(
+                            "exec",
+                            name,
+                            "python3",
+                            "-c",
+                            "import sqlite3,json; c=sqlite3.connect('/config/frigate.db'); g=json.loads(c.execute('SELECT grid FROM regions WHERE camera=?',('synthetic_live',)).fetchone()[0]); assert g[0][0]['sample_count']==99999; assert all('sizes' not in v for row in g for v in row); assert len(json.dumps(g))<20000",
+                        )
+                    else:
+                        docker(
+                            "exec",
+                            name,
+                            "python3",
+                            "-c",
+                            "import sqlite3,json; c=sqlite3.connect('/config/frigate.db'); g=json.loads(c.execute('SELECT grid FROM regions WHERE camera=?',('synthetic_live',)).fetchone()[0]); assert len(g[0][0]['sizes'])==99999; assert g[0][0]['mean']==.5",
+                        )
                 if index == 1:
                     docker(
                         "exec",

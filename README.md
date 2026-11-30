@@ -102,6 +102,49 @@ separate qualification and a separately approved production canary.
 A new package version, qualified source revision, and explicit deployment
 approval are required before publishing or installing this candidate.
 
+### Bounded learned region grids (staged, not deployed)
+
+The next candidate stores six scalar values per 8×8 grid cell: sample count,
+mean, second central moment, population standard deviation, and coordinates.
+Daily refreshes update these statistics in constant space instead of appending
+raw samples forever. Counts still rank startup regions; the same means and
+standard deviations still size detection regions. The grid image overlay uses
+the preserved population count. No historical population is truncated and no
+camera quality, frame rate, retention or inference setting is reduced.
+
+Existing JSON grids migrate atomically through the normal camera-grid upsert,
+including cameras with no new events. A quiet migration preserves the existing
+learning watermark. New timeline rows retain the existing filters and 10,000-row
+limit and stream through the query iterator. Startup and refresh IPC carry only
+compact grids; the main process and camera workers no longer retain millions
+of raw float values. Reading a legacy row still requires a one-time JSON decode;
+this does not promise an immediate RSS reduction in an already-running process.
+Online floating-point updates are mathematically equivalent population moments,
+with normal floating-point rounding differences; they are not bitwise identical
+variance calculations for all possible future samples.
+
+The compact JSON format is not understood by old Frigate releases. **Before an
+approved production update**, preserve the legacy learned rows privately using
+`python3 scripts/region_grid_backup.py /config/frigate.db PRIVATE_BACKUP.sql`.
+This reads one SQLite snapshot, publishes an atomic mode-0600 SQL export, refuses
+overwrite, and never changes Frigate or its database. Do not commit or upload the
+export. A rollback requires Frigate to be stopped and restoration of these grid
+rows before starting the old image; the SQL touches only backed-up grid rows,
+not recordings, events, configuration or other tables. Back up the full database
+with the existing upgrade procedure as well. No migration, publication, app
+update or production restart has been performed by preparing this candidate.
+
+`tests/e2e/run_region_grid.py VARIANT --image LOCAL_CANDIDATE` verifies actual
+installed source, quiet-camera and repeated migration, write-failure atomicity,
+100,000 online updates against full-history NumPy statistics, a 500,000-update
+heap bound with an old-history negative control, 30,000 bounding-box
+comparisons and 120 startup rankings, byte-identical JPEG overlays and clearing,
+and fifty real dispatcher/ZeroMQ refreshes of a generated million-sample grid.
+It also records and decodes generated video through baseline, migration and
+backup-restored rollback, preserving configuration, database markers and media.
+Tests use generated metadata in capped disposable containers without production
+mounts or camera devices. Both Intel and NVIDIA release gates run this contract.
+
 ### Qualification
 
 Pull requests from this repository and manual checks run on self-hosted
