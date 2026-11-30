@@ -2,6 +2,11 @@ name: Frigate release checks
 on:
   pull_request:
   workflow_dispatch:
+    inputs:
+      full_memory_soak:
+        description: Include the three-hour synthetic memory soak per variant
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -35,7 +40,7 @@ jobs:
         - /var/lib/frigate-ci-docker
     env:
       REEFY_CI_JOB_CONTAINER: '1'
-    timeout-minutes: 45
+    timeout-minutes: ${{ inputs.full_memory_soak && 240 || 45 }}
     steps:
       - run: git config --system --add safe.directory "$GITHUB_WORKSPACE"
       - uses: actions/checkout@v4
@@ -49,7 +54,9 @@ jobs:
       - name: Verify bounded region history, migration, overlays, and camera IPC
         run: python3 tests/e2e/run_region_grid.py ${{ matrix.variant }}
       - name: Verify memory lifecycles, queries, and synthetic recording upgrade
-        run: python3 tests/e2e/run_query_memory.py ${{ matrix.variant }}
+        run: >-
+          python3 tests/e2e/run_query_memory.py ${{ matrix.variant }}
+          ${{ inputs.full_memory_soak && '--soak-seconds 10800 --warmup-seconds 1800' || '' }}
       - name: Reproduce baseline and verify bounded fixed memory
         run: python3 tests/e2e/run_reset_memory.py ${{ matrix.variant }}
       - name: Reproduce reconnect subscriber growth and verify bounded recovery

@@ -211,6 +211,13 @@ and upgrade evidence are retained as normal Actions artifacts. Hardware
 acceleration is qualified separately on dev devices with their existing apps,
 configuration and recordings preserved.
 
+For full release qualification, dispatch `release-check.yml` for the exact
+source branch with `full_memory_soak=true`. Both variants then run the existing
+three-hour generated-video memory soak with 30-minute warmup, in addition to all
+regression, migration and upgrade checks. Each job has a four-hour bound and
+publishes its source-addressed candidate only after the complete gate passes.
+Pull-request checks and ordinary dispatches retain the shorter default gate.
+
 ### Publication and promotion
 
 Successful per-variant gates publish source-addressed candidate images to
