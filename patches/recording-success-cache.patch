@@ -1,0 +1,10 @@
+--- a/opt/frigate/frigate/record/maintainer.py
++++ b/opt/frigate/frigate/record/maintainer.py
+@@ -673,6 +673,7 @@
+                     segment_size = 0
+ 
+                 os.remove(cache_path)
++                self.end_time_cache.pop(cache_path, None)
+ 
+                 rand_id = "".join(
+                     random.choices(string.ascii_lowercase + string.digits, k=6)

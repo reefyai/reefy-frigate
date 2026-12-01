@@ -248,3 +248,26 @@ runtime output privately; real device identities and recordings do not become
 repository fixtures or public Actions artifacts. Prepend the previous private
 JSON as `BASELINE` for preservation assertions and select `DECODE = True` after
 the update. It does not modify configuration, restart services or copy media.
+
+### Recording worker retention (December 1 candidate)
+
+The recording worker now retains only `false_positive` and `motionless_count`
+from each tracked object in its short frame history. Full trajectory and snapshot
+histories remain available to other detection consumers. Recording statistics,
+audio counts, heatmaps, timestamps and retention decisions are unchanged. This
+removes history duplication across buffered recording frames; JSON transport
+still decodes the incoming full object and other consumers can retain it.
+
+Successful segment moves also evict their end-time cache entry before returning
+recording metadata (upstream Frigate PR 24704). Failed conversions keep their
+source/cache for retry, as before. No allocator tuning or production config
+change is included.
+
+`tests/e2e/run_recording_retention.py` runs installed-code contracts on both
+variants. It reconstructs hash-verified pre-fix methods, reproduces independent
+JSON trajectory copies and 1,000 successful-move cache entries, compares exact
+recording statistics/retention/audio/heatmaps, and remuxes and decodes generated
+video through success, duplicate, corrupt and exception paths. Full release
+qualification includes these gates and fresh three-hour soaks on the exact
+candidate source. Production activation and its restart require user approval;
+Coral remains held while coral-k13 is prepared first.
