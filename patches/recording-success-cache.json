@@ -1,0 +1,13 @@
+{
+  "origin": "Backport successful recording move end-time cache eviction; Frigate upstream PR 24704",
+  "source_path": "/opt/frigate/frigate/record/maintainer.py",
+  "before_sha256": "35098679407b2100ddd84c77ee316db651b27e3c33c23d78217ddb75ca47a40b",
+  "after_sha256": "212d52f40df2d0739d82278d8124b7933232fb08d12a39bdb1302c5607b6bb6a",
+  "patch_sha256": "e3e24625722e513a1c8419745f10ee45eab4b8659a3152a654410557c0209f01",
+  "replacements": [
+    {
+      "before": "                os.remove(cache_path)\n\n                rand_id",
+      "after": "                os.remove(cache_path)\n                self.end_time_cache.pop(cache_path, None)\n\n                rand_id"
+    }
+  ]
+}

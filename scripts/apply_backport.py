@@ -21,6 +21,8 @@ BACKPORTS = (
     ('region-grid-statistics.json', 'region-grid-statistics.patch'),
     ('region-grid-overlay.json', 'region-grid-overlay.patch'),
     ('preview-path-reference.json', 'preview-path-reference.patch'),
+    ('recording-metadata-retention.json', 'recording-metadata-retention.patch'),
+    ('recording-success-cache.json', 'recording-success-cache.patch'),
 )
 
 

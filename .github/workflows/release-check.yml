@@ -53,6 +53,8 @@ jobs:
         run: python3 scripts/build_variant.py ${{ matrix.variant }}
       - name: Verify bounded region history, migration, overlays, and camera IPC
         run: python3 tests/e2e/run_region_grid.py ${{ matrix.variant }}
+      - name: Reproduce recording history retention and successful-move cache growth
+        run: python3 tests/e2e/run_recording_retention.py ${{ matrix.variant }}
       - name: Verify memory lifecycles, queries, and synthetic recording upgrade
         run: >-
           python3 tests/e2e/run_query_memory.py ${{ matrix.variant }}

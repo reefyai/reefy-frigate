@@ -1,0 +1,20 @@
+--- a/opt/frigate/frigate/record/maintainer.py
++++ b/opt/frigate/frigate/record/maintainer.py
+@@ -746,7 +746,16 @@
+                         self.object_recordings_info[camera].append(
+                             (
+                                 frame_time,
+-                                current_tracked_objects,
++                                # Recording statistics do not use trajectory or snapshot
++                                # histories. Retaining whole objects duplicates their
++                                # growing paths for every buffered video frame.
++                                [
++                                    {
++                                        "false_positive": obj["false_positive"],
++                                        "motionless_count": obj["motionless_count"],
++                                    }
++                                    for obj in current_tracked_objects
++                                ],
+                                 motion_boxes,
+                                 regions,
+                             )

@@ -1,0 +1,13 @@
+{
+  "origin": "Recording worker retains only fields used by segment_stats; do not retain duplicated trajectory/snapshot histories",
+  "source_path": "/opt/frigate/frigate/record/maintainer.py",
+  "before_sha256": "3d21fe2c889ca1e911ff6fe719005c242c62a288e4f1ecac438e157f6b2c4b74",
+  "after_sha256": "35098679407b2100ddd84c77ee316db651b27e3c33c23d78217ddb75ca47a40b",
+  "patch_sha256": "d5b4088dc89b57662d98a7d286bec95b2fe3ce1d0abd69eb616fbbb0aee6da1c",
+  "replacements": [
+    {
+      "before": "                                current_tracked_objects,\n                                motion_boxes,",
+      "after": "                                # Recording statistics do not use trajectory or snapshot\n                                # histories. Retaining whole objects duplicates their\n                                # growing paths for every buffered video frame.\n                                [\n                                    {\n                                        \"false_positive\": obj[\"false_positive\"],\n                                        \"motionless_count\": obj[\"motionless_count\"],\n                                    }\n                                    for obj in current_tracked_objects\n                                ],\n                                motion_boxes,"
+    }
+  ]
+}
