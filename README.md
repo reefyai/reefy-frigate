@@ -271,3 +271,11 @@ video through success, duplicate, corrupt and exception paths. Full release
 qualification includes these gates and fresh three-hour soaks on the exact
 candidate source. Production activation and its restart require user approval;
 Coral remains held while coral-k13 is prepared first.
+
+For an Intel-only release, dispatch `release-intel.yml` with the exact merged,
+qualified source commit. This separate path verifies the complete successful
+Intel and NVIDIA release gate, promotes the already-tested Intel digest and
+creates only its Intel source tag. NVIDIA packages and tags are read only.
+The workflow runs its promotion safety tests before using publishing credentials;
+its package metadata comes from the qualified checkout rather than the newer
+promotion-tool checkout.

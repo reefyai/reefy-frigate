@@ -1,0 +1,54 @@
+name: Publish qualified Intel Frigate release
+on:
+  workflow_dispatch:
+    inputs:
+      source:
+        description: Exact merged commit that passed both variant release gates
+        type: string
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: frigate-publication
+  cancel-in-progress: false
+jobs:
+  promote-intel:
+    runs-on: [self-hosted, Linux, X64, big-bird]
+    permissions:
+      contents: write
+      actions: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          path: promotion
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source }}
+          fetch-depth: 0
+          path: qualified
+      - name: Verify promotion safety contracts
+        working-directory: promotion
+        run: python3 -m unittest discover -s tests -v
+      - name: Require exact merged qualified source
+        working-directory: qualified
+        env:
+          RELEASE_SOURCE: ${{ inputs.source }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$RELEASE_SOURCE"
+          git merge-base --is-ancestor "$RELEASE_SOURCE" origin/main
+          python3 scripts/validate_release.py
+      - name: Promote only the tested Intel image
+        env:
+          RELEASE_SOURCE: ${{ inputs.source }}
+          RELEASE_PROJECT_ROOT: ${{ github.workspace }}/qualified
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python3 promotion/scripts/promote_intel_release.py > intel-promotion.json
+          cat intel-promotion.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frigate-intel-promotion
+          path: intel-promotion.json
