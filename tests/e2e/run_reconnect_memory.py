@@ -19,7 +19,8 @@ for mode, image, arm in [
     ('baseline-periodic-publish', metadata['baseline_images'][variant], 'publish'),
     ('fixed', manifest['image'], 'idle'),
 ]:
-    digest = metadata['after_sha256'] if mode == 'fixed' else metadata['before_sha256']
+    fixed_source = json.loads((ROOT / 'patches/24884-capture-stop-race.json').read_text())
+    digest = fixed_source['after_sha256'] if mode == 'fixed' else metadata['baseline_source_sha256']
     name = 'synthetic-reconnect-' + variant + '-' + mode
     try:
         if mode == 'baseline':

@@ -23,6 +23,12 @@ BACKPORTS = (
     ('preview-path-reference.json', 'preview-path-reference.patch'),
     ('recording-metadata-retention.json', 'recording-metadata-retention.patch'),
     ('recording-success-cache.json', 'recording-success-cache.patch'),
+    ('24884-capture-stop-race.json', '24884-capture-stop-race.patch'),
+    ('24659-websocket-writers.json', '24659-websocket-writers.patch'),
+    ('24715-ipc-handler-errors.json', '24715-ipc-handler-errors.patch'),
+    ('24715-region-grid-fallback.json', '24715-region-grid-fallback.patch'),
+    ('24715-dispatcher-isolation.json', '24715-dispatcher-isolation.patch'),
+    ('bounded-ffmpeg-stdout.json', 'bounded-ffmpeg-stdout.patch'),
 )
 
 

@@ -1,0 +1,16 @@
+--- a/frigate/comms/dispatcher.py
++++ b/frigate/comms/dispatcher.py
+@@ -396,7 +396,12 @@
+     def publish(self, topic: str, payload: Any, retain: bool = False) -> None:
+         """Handle publishing to communicators."""
+         for comm in self.comms:
+-            comm.publish(topic, payload, retain)
++            try:
++                comm.publish(topic, payload, retain)
++            except Exception:
++                logger.exception(
++                    "Error publishing %s to %s", topic, type(comm).__name__
++                )
+ 
+     def stop(self) -> None:
+         self.camera_activity.stop()

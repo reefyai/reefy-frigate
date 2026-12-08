@@ -1,0 +1,17 @@
+{
+  "source_path": "/opt/frigate/frigate/video/ffmpeg.py",
+  "before_sha256": "af08d48c8358838b6f3c00e312352b80ded947aecf7ce258b78b8832aa1fa518",
+  "after_sha256": "2136c1940b92bfcf1560ef705a4b2900fabd1a0bcd3a4c307f459d0ede1cb992",
+  "patch_sha256": "a1be434e7927691c6312cc09cc08e82584224366b45e272e478ce2652b31cde8",
+  "replacements": [
+    {
+      "before": "    def stop_all_ffmpeg(self):\n        \"\"\"Stop all ffmpeg processes (detection and others).\"\"\"\n        logger.debug(f\"Stopping all ffmpeg processes for {self.config.name}\")\n        if self.capture_thread is not None and self.capture_thread.is_alive():\n            self.capture_thread.join(timeout=5)\n            if self.capture_thread.is_alive():\n                self.logger.warning(\n                    f\"Capture thread for {self.config.name} did not stop gracefully.\"\n                )\n        if self.ffmpeg_detect_process is not None:\n            stop_ffmpeg(self.ffmpeg_detect_process, self.logger)\n            self.ffmpeg_detect_process = None\n        for p in self.ffmpeg_other_processes[:]:\n            if p[\"process\"] is not None:\n",
+      "after": "    def stop_all_ffmpeg(self):\n        \"\"\"Stop all ffmpeg processes (detection and others).\"\"\"\n        logger.debug(f\"Stopping all ffmpeg processes for {self.config.name}\")\n        capture_reading = False\n        if self.capture_thread is not None and self.capture_thread.is_alive():\n            self.capture_thread.join(timeout=5)\n            if self.capture_thread.is_alive():\n                capture_reading = True\n                self.logger.warning(\n                    f\"Capture thread for {self.config.name} did not stop gracefully.\"\n                )\n        if self.ffmpeg_detect_process is not None:\n            # A live capture thread drains stdout, so communicate() would race it\n            # for the pipe. Without a reader, ffmpeg needs communicate() to exit.\n            if capture_reading:\n                self.ffmpeg_detect_process.terminate()\n                try:\n                    self.ffmpeg_detect_process.wait(timeout=30)\n                except sp.TimeoutExpired:\n                    self.ffmpeg_detect_process.kill()\n                    self.ffmpeg_detect_process.wait()\n            else:\n                stop_ffmpeg(self.ffmpeg_detect_process, self.logger)\n            self.ffmpeg_detect_process = None\n        for p in self.ffmpeg_other_processes[:]:\n            if p[\"process\"] is not None:\n"
+    },
+    {
+      "before": "            # A live capture thread drains stdout, so communicate() would race it\n            # for the pipe. Without a reader, ffmpeg needs communicate() to exit.\n",
+      "after": "            # Let an active reader drain stdout. Otherwise stop_ffmpeg drains\n            # and discards stdout without retaining the raw frames.\n"
+    }
+  ],
+  "upstream_pr": "https://github.com/blakeblackshear/frigate/pull/24884"
+}

@@ -35,6 +35,34 @@ def wait_api(port):
     raise AssertionError('Frigate API did not start')
 
 
+def wait_preview_change(port):
+    """Verify that the grid's still image advances on the generated stream."""
+    url = f'http://127.0.0.1:{port}/api/synthetic_live/latest.webp'
+    deadline = time.monotonic() + 30
+    first_hash = None
+    while time.monotonic() < deadline:
+        with urllib.request.urlopen(url, timeout=3) as response:
+            if response.headers.get('X-Frigate-Offline') != 'true':
+                current_hash = hashlib.sha256(response.read()).digest()
+                if first_hash is None:
+                    first_hash = current_hash
+                elif current_hash != first_hash:
+                    return
+        time.sleep(0.5)
+    raise AssertionError('Synthetic latest.webp did not advance')
+
+
+def disconnect_viewer(port):
+    """Open, subscribe and close a normal UI connection on the local fixture."""
+    script = (
+        "import json; from ws4py.client.threadedclient import WebSocketClient; "
+        f"client=WebSocketClient('ws://127.0.0.1:{port}/ws'); "
+        "client.connect(); client.send(json.dumps({'topic':'onConnect','payload':''})); "
+        "client.close(); client._th.join(timeout=3)"
+    )
+    subprocess.run(['docker', 'exec', name, 'python3', '-c', script], check=True, timeout=15)
+
+
 with tempfile.TemporaryDirectory(prefix='frigate-upgrade-') as directory:
     root = Path(directory)
     for sub in ('config', 'media', 'models'):
@@ -114,7 +142,13 @@ version: 0.17-0
                        "import sqlite3; c=sqlite3.connect('/config/frigate.db'); "
                        "assert c.execute('SELECT value FROM synthetic_upgrade_marker').fetchone()[0]=='retained'; "
                        "assert c.execute('PRAGMA integrity_check').fetchone()[0]=='ok'")
-            # Require a real saved synthetic video segment at every upgrade stage.
+            after_viewer_disconnect = image == manifest['image']
+            if after_viewer_disconnect:
+                wait_preview_change(port)
+                disconnect_viewer(5000)
+                stage_started = time.time()
+                wait_preview_change(port)
+            # The candidate must record a new segment after the viewer disconnect.
             deadline=time.monotonic()+90
             fresh=None
             while time.monotonic()<deadline:
@@ -133,7 +167,7 @@ version: 0.17-0
                 preserved_recording=(recorded,hashlib.sha256(recorded.read_bytes()).hexdigest())
             decode="import glob,subprocess,sys; f=sorted(glob.glob('/usr/lib/ffmpeg/*/bin/ffmpeg'))[-1]; subprocess.run([f,'-v','error','-i',sys.argv[1],'-frames:v','2','-f','null','-'],check=True,timeout=20)"
             docker('exec',name,'python3','-c',decode,fresh[0])
-            results.append({'image':image,'config_preserved':True,'database_preserved':True,'media_preserved':True,'fresh_recording_decoded':True})
+            results.append({'image':image,'config_preserved':True,'database_preserved':True,'media_preserved':True,'fresh_recording_decoded':True,'after_viewer_disconnect':after_viewer_disconnect})
             (artifacts/'result.json').write_text(json.dumps(results,indent=2))
             (artifacts/f'stage-{index}.log').write_text(docker('logs','--tail','100',name))
             docker('stop', name)
