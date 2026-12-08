@@ -1,0 +1,20 @@
+{
+  "source_path": "/opt/frigate/frigate/util/ffmpeg.py",
+  "before_sha256": "ad6266092e84a70066d248e2162096b1ce90c65e133ddad1face7464cfb4b6b8",
+  "after_sha256": "382af13cbcbc96fd594b4f26a3764bfe23c6d6b1be02ac8f8314f4edfefe9b54",
+  "patch_sha256": "c3f014b5c39f2c61b4b5d56e96f56a53b30c8ea841aa81a3f1981cd3fbf48586",
+  "replacements": [
+    {
+      "before": "import logging\n",
+      "after": "import logging\nimport os\nimport selectors\n"
+    },
+    {
+      "before": "import subprocess as sp\n",
+      "after": "import subprocess as sp\nimport time\n"
+    },
+    {
+      "before": "def stop_ffmpeg(ffmpeg_process: sp.Popen[Any], logger: logging.Logger):\n    logger.info(\"Terminating the existing ffmpeg process...\")\n    ffmpeg_process.terminate()\n    try:\n        logger.info(\"Waiting for ffmpeg to exit gracefully...\")\n        ffmpeg_process.communicate(timeout=30)\n        logger.info(\"FFmpeg has exited\")\n    except sp.TimeoutExpired:\n        logger.info(\"FFmpeg didn't exit. Force killing...\")\n        ffmpeg_process.kill()\n        ffmpeg_process.communicate()\n        logger.info(\"FFmpeg has been killed\")\n    ffmpeg_process = None\n\n\n",
+      "after": "def _discard_stdout_until_exit(ffmpeg_process: sp.Popen[Any], timeout: float) -> None:\n    \"\"\"Drain the sole reader's pipe in fixed chunks under a single deadline.\"\"\"\n    deadline = time.monotonic() + timeout\n    if ffmpeg_process.stdout is not None:\n        with selectors.DefaultSelector() as selector:\n            selector.register(ffmpeg_process.stdout, selectors.EVENT_READ)\n            while ffmpeg_process.poll() is None:\n                remaining = deadline - time.monotonic()\n                if remaining <= 0 or not selector.select(remaining):\n                    raise sp.TimeoutExpired(ffmpeg_process.args, timeout)\n                if not os.read(ffmpeg_process.stdout.fileno(), 64 * 1024):\n                    break\n    ffmpeg_process.wait(timeout=max(0.0, deadline - time.monotonic()))\n\n\ndef stop_ffmpeg(ffmpeg_process: sp.Popen[Any], logger: logging.Logger):\n    logger.info(\"Terminating the existing ffmpeg process...\")\n    ffmpeg_process.terminate()\n    try:\n        logger.info(\"Waiting for ffmpeg to exit gracefully...\")\n        _discard_stdout_until_exit(ffmpeg_process, timeout=30)\n        logger.info(\"FFmpeg has exited\")\n    except sp.TimeoutExpired:\n        logger.info(\"FFmpeg didn't exit. Force killing...\")\n        ffmpeg_process.kill()\n        ffmpeg_process.wait()\n        logger.info(\"FFmpeg has been killed\")\n    finally:\n        if ffmpeg_process.stdout is not None:\n            ffmpeg_process.stdout.close()\n\n\n"
+    }
+  ]
+}

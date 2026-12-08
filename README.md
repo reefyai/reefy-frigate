@@ -18,7 +18,7 @@ Frigate uses its normal low-space recording cleanup. Existing recording and
 backup settings are preserved. Publish the compatible backend before these
 manifests so older firmware can retain its previous class-free definition.
 
-## Maintained 0.18.2 backport
+## Maintained 0.18.4 backports
 
 The derivative packages apply upstream Frigate PR
 [24663](https://github.com/blakeblackshear/frigate/pull/24663), merged as
@@ -34,6 +34,19 @@ the watchdog-maintained enabled state instead of creating redundant config
 subscribers. This prevents disconnected ZeroMQ pipe state accumulating in the
 idle main-process publisher during repeated source failures. The existing
 watchdog still applies enabled changes before stopping FFmpeg.
+
+The Intel and NVIDIA images share the same reliability fixes. Upstream
+[#24884](https://github.com/blakeblackshear/frigate/pull/24884) leaves a live
+capture thread as the sole reader of FFmpeg's stdout. If the reader has
+already exited, Reefy drains and discards output in fixed-size reads under
+the existing termination deadline. This covers camera disable and shutdown.
+
+The WebSocket writer changes from
+[#24659](https://github.com/blakeblackshear/frigate/pull/24659) keep client
+socket writes off Frigate's internal responder. The dispatcher and responder
+guards from [#24715](https://github.com/blakeblackshear/frigate/pull/24715)
+keep other consumers working if a publish or request handler raises. A
+camera retains its previous region grid if the refresh receives an empty reply.
 
 `upstream-lock.json` pins each official amd64 base image by digest. The original
 patch and input/output file hashes are recorded under `patches/`. Builds reject
@@ -195,6 +208,12 @@ For each variant the committed checks:
    that bound. The fixture also verifies disabled/stopped capture and propagation
    of the watchdog's shared enabled state while preserving a synthetic frame.
    No real cameras, GPU hardware or fleet settings are involved.
+6. Verify that shutdown drains a large synthetic stdout stream in bounded
+   memory, reaps a stalled child, and leaves a live capture thread as the
+   sole reader. Verify that simulated write and handler failures stay local
+   and later internal requests receive replies. The full upgrade fixture
+   also checks that previews advance and a new recording decodes after a
+   normal viewer disconnect.
 
 Commands inside the disposable Actions Docker lab:
 

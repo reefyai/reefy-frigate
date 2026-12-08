@@ -1,10 +1,10 @@
 {
   "slug": "frigate",
-  "version": "0.18.2-tensorrt-reefy.2026-12-01-00",
+  "version": "0.18.4-tensorrt-reefy.2026-12-08-00",
   "name": "Frigate NVR (NVIDIA GPU)",
   "icon": "icon.png",
   "description": "Real-time AI object detection for IP cameras with NVIDIA TensorRT acceleration",
-  "image": "ghcr.io/reefyai/reefy-frigate:0.18.2-tensorrt-reefy.2026-12-01-00",
+  "image": "ghcr.io/reefyai/reefy-frigate:0.18.4-tensorrt-reefy.2026-12-08-00",
   "default_port": 5000,
   "volumes": {
     "config": {
@@ -42,5 +42,5 @@
   "tags": [
     "pro"
   ],
-  "upstream_image": "ghcr.io/blakeblackshear/frigate:0.18.2-tensorrt"
+  "upstream_image": "ghcr.io/blakeblackshear/frigate:0.18.4-tensorrt"
 }

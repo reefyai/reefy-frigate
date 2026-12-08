@@ -5,7 +5,7 @@ import re
 ROOT=Path(__file__).resolve().parents[1]
 
 def validate(manifest,variant):
-    tag='0.18.2'+('-tensorrt' if variant=='nvidia' else '')
+    tag='0.18.4'+('-tensorrt' if variant=='nvidia' else '')
     assert manifest['upstream_image']=='ghcr.io/blakeblackshear/frigate:'+tag
     assert re.fullmatch(re.escape(tag)+r'-reefy\.\d{4}-\d{2}-\d{2}-\d{2}',manifest['version'])
     assert manifest['image']=='ghcr.io/reefyai/reefy-frigate:'+manifest['version']

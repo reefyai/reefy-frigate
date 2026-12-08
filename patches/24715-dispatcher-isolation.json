@@ -1,0 +1,13 @@
+{
+  "source_path": "/opt/frigate/frigate/comms/dispatcher.py",
+  "before_sha256": "fa36a9557f071b630488f1e1a708eace03b753c64c2934276e2018e63f49e511",
+  "after_sha256": "895a33531137b51335b939907d428e968da7454d7b5642ce956d622fb54cc208",
+  "patch_sha256": "54714e527a805dca6a9a4efed0bb9164589940b3162b4ea809cbeb443197f781",
+  "replacements": [
+    {
+      "before": "        for comm in self.comms:\n            comm.publish(topic, payload, retain)\n",
+      "after": "        for comm in self.comms:\n            try:\n                comm.publish(topic, payload, retain)\n            except Exception:\n                logger.exception(\n                    \"Error publishing %s to %s\", topic, type(comm).__name__\n                )\n"
+    }
+  ],
+  "upstream_pr": "https://github.com/blakeblackshear/frigate/pull/24715"
+}

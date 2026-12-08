@@ -51,6 +51,8 @@ jobs:
         uses: ./.github/actions/docker-lab
       - name: Build pinned derivative
         run: python3 scripts/build_variant.py ${{ matrix.variant }}
+      - name: Verify bounded FFmpeg shutdown and message handling
+        run: python3 tests/e2e/run_shutdown_reliability.py ${{ matrix.variant }}
       - name: Verify bounded region history, migration, overlays, and camera IPC
         run: python3 tests/e2e/run_region_grid.py ${{ matrix.variant }}
       - name: Reproduce recording history retention and successful-move cache growth

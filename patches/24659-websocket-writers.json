@@ -1,0 +1,25 @@
+{
+  "source_path": "/opt/frigate/frigate/comms/ws.py",
+  "before_sha256": "06deb021cd5f193c0177dad9837ea5f77b96256c05996d77aff563d5587f6cd2",
+  "after_sha256": "6303b39d92aee4d1aec6ff2aad580595f89fc5bdf158ee31533699d9f05006ef",
+  "patch_sha256": "6f0e3e90b4de187bffac4f077ed875f7dcbfc7577f283a0075634aae80413ec9",
+  "replacements": [
+    {
+      "before": "import errno\nimport json\nimport logging\nimport threading\nfrom collections.abc import Callable\nfrom typing import Any\n",
+      "after": "import errno\nimport json\nimport logging\nimport queue\nimport socket\nimport struct\nimport threading\nfrom collections.abc import Callable\nfrom typing import Any\n"
+    },
+    {
+      "before": "\n# Camera-scoped command topics a camera-authorized (non-admin) user may send.\n_WS_CAMERA_COMMAND_TOPICS = frozenset({\"ptz\"})\n\n\ndef _check_ws_authorization(\n",
+      "after": "\n# Camera-scoped command topics a camera-authorized (non-admin) user may send.\n_WS_CAMERA_COMMAND_TOPICS = frozenset({\"ptz\"})\n\n# Max outbound messages waiting on a client's writer thread.\nWS_MAX_PENDING_MESSAGES = 256\n\n# Seconds a single send() may wait for a client to free socket buffer space.\nWS_SEND_TIMEOUT = 10\n\n\ndef _check_ws_authorization(\n"
+    },
+    {
+      "before": "\n\nclass WebSocket(WebSocket_):  # type: ignore[misc]\n    def unhandled_error(self, error: Any) -> None:\n        \"\"\"\n        Handles the unfriendly socket closures on the server side\n",
+      "after": "\n\nclass WebSocket(WebSocket_):  # type: ignore[misc]\n    def __init__(self, *args: Any, **kwargs: Any) -> None:\n        super().__init__(*args, **kwargs)\n        self._send_queue: queue.Queue[tuple[Any, bool] | None] = queue.Queue(\n            maxsize=WS_MAX_PENDING_MESSAGES\n        )\n        self._writer: threading.Thread | None = None\n        self._aborted = False\n\n    def opened(self) -> None:\n        \"\"\"Set a send timeout on the socket and start this client's writer thread.\"\"\"\n\n        # ws4py writes close and pong frames on the shared manager thread, so a\n        # stalled client must not block sendall forever. SO_SNDTIMEO leaves recv\n        # (and idle clients) untouched, unlike settimeout().\n        self.sock.setsockopt(\n            socket.SOL_SOCKET, socket.SO_SNDTIMEO, struct.pack(\"ll\", WS_SEND_TIMEOUT, 0)\n        )\n\n        # every client gets its own writer so a client that stops reading only\n        # blocks itself, never the thread that called publish()\n        self._writer = threading.Thread(\n            target=self._drain_send_queue, name=\"ws_writer\", daemon=True\n        )\n        self._writer.start()\n\n    def send(self, payload: Any, binary: bool = False) -> None:\n        \"\"\"Queue a message for this client's writer thread.\n\n        Returns without waiting for delivery. Disconnects the client if its queue\n        is full.\n        \"\"\"\n        try:\n            self._send_queue.put_nowait((payload, binary))\n        except queue.Full:\n            self._abort(\"Websocket client is not keeping up, disconnecting it\")\n\n    def _drain_send_queue(self) -> None:\n        while True:\n            item = self._send_queue.get()\n            if item is None or self.terminated or self.sock is None:\n                return\n            try:\n                super().send(*item)\n            except Exception:\n                self._abort()\n                return\n\n    def _abort(self, reason: str | None = None) -> None:\n        # publish() keeps hitting a full queue until the manager thread removes\n        # the connection, so only act (and log) the first time\n        if self._aborted:\n            return\n        self._aborted = True\n        if reason:\n            logger.warning(reason)\n\n        # shutdown rather than close so the ws4py manager thread sees EOF and\n        # runs its normal unregister/terminate; this also unblocks a stuck sendall\n        sock = self.sock\n        if sock is not None:\n            try:\n                sock.shutdown(socket.SHUT_RDWR)\n            except OSError:\n                pass\n\n    def closed(self, code: int, reason: str | None = None) -> None:\n        \"\"\"Signal the writer thread to exit.\"\"\"\n        try:\n            self._send_queue.put_nowait(None)\n        except queue.Full:\n            pass\n\n    def unhandled_error(self, error: Any) -> None:\n        \"\"\"\n        Handles the unfriendly socket closures on the server side\n"
+    },
+    {
+      "before": "            )\n            if message is None:\n                continue\n            try:\n                ws.send(message)\n            except (ConnectionResetError, BrokenPipeError, ValueError):\n                pass\n\n    def stop(self) -> None:\n        if self.websocket_server is not None:\n",
+      "after": "            )\n            if message is None:\n                continue\n            ws.send(message)\n\n    def stop(self) -> None:\n        if self.websocket_server is not None:\n"
+    }
+  ],
+  "upstream_pr": "https://github.com/blakeblackshear/frigate/pull/24659"
+}

@@ -1,0 +1,53 @@
+--- a/frigate/util/ffmpeg.py
++++ b/frigate/util/ffmpeg.py
+@@ -1,7 +1,10 @@
+ """FFmpeg utility functions for managing ffmpeg processes."""
+ 
+ import logging
++import os
++import selectors
+ import subprocess as sp
++import time
+ from collections.abc import Callable
+ from typing import Any
+ 
+@@ -9,19 +12,36 @@
+ from frigate.log import LogPipe
+ 
+ 
++def _discard_stdout_until_exit(ffmpeg_process: sp.Popen[Any], timeout: float) -> None:
++    """Drain the sole reader's pipe in fixed chunks under a single deadline."""
++    deadline = time.monotonic() + timeout
++    if ffmpeg_process.stdout is not None:
++        with selectors.DefaultSelector() as selector:
++            selector.register(ffmpeg_process.stdout, selectors.EVENT_READ)
++            while ffmpeg_process.poll() is None:
++                remaining = deadline - time.monotonic()
++                if remaining <= 0 or not selector.select(remaining):
++                    raise sp.TimeoutExpired(ffmpeg_process.args, timeout)
++                if not os.read(ffmpeg_process.stdout.fileno(), 64 * 1024):
++                    break
++    ffmpeg_process.wait(timeout=max(0.0, deadline - time.monotonic()))
++
++
+ def stop_ffmpeg(ffmpeg_process: sp.Popen[Any], logger: logging.Logger):
+     logger.info("Terminating the existing ffmpeg process...")
+     ffmpeg_process.terminate()
+     try:
+         logger.info("Waiting for ffmpeg to exit gracefully...")
+-        ffmpeg_process.communicate(timeout=30)
++        _discard_stdout_until_exit(ffmpeg_process, timeout=30)
+         logger.info("FFmpeg has exited")
+     except sp.TimeoutExpired:
+         logger.info("FFmpeg didn't exit. Force killing...")
+         ffmpeg_process.kill()
+-        ffmpeg_process.communicate()
++        ffmpeg_process.wait()
+         logger.info("FFmpeg has been killed")
+-    ffmpeg_process = None
++    finally:
++        if ffmpeg_process.stdout is not None:
++            ffmpeg_process.stdout.close()
+ 
+ 
+ def start_or_restart_ffmpeg(

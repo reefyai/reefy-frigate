@@ -1,0 +1,30 @@
+--- a/frigate/video/ffmpeg.py
++++ b/frigate/video/ffmpeg.py
+@@ -580,14 +580,26 @@
+     def stop_all_ffmpeg(self):
+         """Stop all ffmpeg processes (detection and others)."""
+         logger.debug(f"Stopping all ffmpeg processes for {self.config.name}")
++        capture_reading = False
+         if self.capture_thread is not None and self.capture_thread.is_alive():
+             self.capture_thread.join(timeout=5)
+             if self.capture_thread.is_alive():
++                capture_reading = True
+                 self.logger.warning(
+                     f"Capture thread for {self.config.name} did not stop gracefully."
+                 )
+         if self.ffmpeg_detect_process is not None:
+-            stop_ffmpeg(self.ffmpeg_detect_process, self.logger)
++            # Let an active reader drain stdout. Otherwise stop_ffmpeg drains
++            # and discards stdout without retaining the raw frames.
++            if capture_reading:
++                self.ffmpeg_detect_process.terminate()
++                try:
++                    self.ffmpeg_detect_process.wait(timeout=30)
++                except sp.TimeoutExpired:
++                    self.ffmpeg_detect_process.kill()
++                    self.ffmpeg_detect_process.wait()
++            else:
++                stop_ffmpeg(self.ffmpeg_detect_process, self.logger)
+             self.ffmpeg_detect_process = None
+         for p in self.ffmpeg_other_processes[:]:
+             if p["process"] is not None:

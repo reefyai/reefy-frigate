@@ -1,0 +1,13 @@
+{
+  "source_path": "/opt/frigate/frigate/comms/inter_process.py",
+  "before_sha256": "6c79616ecf3bd597907995f03ee414b3c099cbf1f2d41508ef6cbc7896daac1f",
+  "after_sha256": "fa65fd8b9c96b220f83471c8992a8c026fbfb9bb40c49ac690bbdbc23bed5492",
+  "patch_sha256": "6825a30ad9677435fce343665a57e5554d5ae37bab0a1daae209dd89e591e79d",
+  "replacements": [
+    {
+      "before": "\n                    if isinstance(raw, list):\n                        (topic, value) = raw\n                        response = self._dispatcher(topic, value)\n                    else:\n                        logging.warning(\n                            f\"Received unexpected data type in ZMQ recv_json: {type(raw)}\"\n",
+      "after": "\n                    if isinstance(raw, list):\n                        (topic, value) = raw\n\n                        # REP owes a reply, so a handler error must not end the thread\n                        try:\n                            response = self._dispatcher(topic, value)\n                        except Exception:\n                            logger.exception(\"Error handling IPC topic %s\", topic)\n                            response = None\n                    else:\n                        logging.warning(\n                            f\"Received unexpected data type in ZMQ recv_json: {type(raw)}\"\n"
+    }
+  ],
+  "upstream_pr": "https://github.com/blakeblackshear/frigate/pull/24715"
+}

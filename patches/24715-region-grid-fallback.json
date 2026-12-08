@@ -1,0 +1,13 @@
+{
+  "source_path": "/opt/frigate/frigate/video/detect.py",
+  "before_sha256": "3e65d95d504d24daff3d6fb38c1b6ca426c6ae417e428765117956cbb24f13b5",
+  "after_sha256": "a0a9643ce30343062c992bc394b57db41988181237799df5df4515ebf9429f15",
+  "patch_sha256": "616cc53f76b4d5d02ff38c633905026d2534756ee822b7250d89463494c09d9b",
+  "replacements": [
+    {
+      "before": "            continue\n\n        if datetime.now().astimezone(UTC) > next_region_update:\n            region_grid = requestor.send_data(REQUEST_REGION_GRID, camera_config.name)\n            next_region_update = get_tomorrow_at_time(2)\n\n        try:\n",
+      "after": "            continue\n\n        if datetime.now().astimezone(UTC) > next_region_update:\n            updated_grid = requestor.send_data(REQUEST_REGION_GRID, camera_config.name)\n\n            # A failed request replies empty, so keep the current grid\n            if updated_grid:\n                region_grid = updated_grid\n\n            next_region_update = get_tomorrow_at_time(2)\n\n        try:\n"
+    }
+  ],
+  "upstream_pr": "https://github.com/blakeblackshear/frigate/pull/24715"
+}
