@@ -20,6 +20,22 @@ manifests so older firmware can retain its previous class-free definition.
 
 ## Maintained 0.18.4 backports
 
+Both variants include [detector restart PR #24146](https://github.com/blakeblackshear/frigate/pull/24146)
+from upstream merge `1c3eebeebb832254d62d780c930ebccee021328c`. When a
+detector clears its inference timestamp during the 30-second restart grace
+period, the watchdog keeps that worker. Killing a recovered worker inside
+a queue read can leave the replacement unable to acquire the reader lock.
+An inference still marked active at the deadline retains the existing
+kill-and-replace behavior. The change cannot repair an already abandoned lock.
+
+After building each derivative, run
+`python3 tests/e2e/run_shutdown_reliability.py intel` or substitute `nvidia`.
+The detector regression synchronizes a synthetic reader with the grace period
+and holds one queue poll open across the deadline. On the previous package
+the reader dies with SIGKILL and requests remain pending. The patched worker
+must return both requests in order without replacement. A separate control
+checks replacement of a worker whose inference stays active.
+
 The derivative packages apply upstream Frigate PR
 [24663](https://github.com/blakeblackshear/frigate/pull/24663), merged as
 `15da89e`, to prevent raw FFmpeg stdout accumulating in the capture watchdog

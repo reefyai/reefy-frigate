@@ -29,6 +29,7 @@ BACKPORTS = (
     ('24715-region-grid-fallback.json', '24715-region-grid-fallback.patch'),
     ('24715-dispatcher-isolation.json', '24715-dispatcher-isolation.patch'),
     ('bounded-ffmpeg-stdout.json', 'bounded-ffmpeg-stdout.patch'),
+    ('24146-detector-restart.json', '24146-detector-restart.patch'),
 )
 
 
