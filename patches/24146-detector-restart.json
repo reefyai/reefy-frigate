@@ -1,0 +1,14 @@
+{
+  "upstream_pr": "https://github.com/blakeblackshear/frigate/pull/24146",
+  "upstream_merge": "1c3eebeebb832254d62d780c930ebccee021328c",
+  "source_path": "/opt/frigate/frigate/object_detection/base.py",
+  "before_sha256": "5363c3ebe8193ad929f3e2e9a5f9434bc5f9770e67cd684c3bfcd1aff79d4a1b",
+  "after_sha256": "b7278c0951bb99fd445429d254a931926a3f951ac95371dbc8da85c58da596dc",
+  "patch_sha256": "37340444d697642adc371cffa7b3b46c7239609f74127814300cb092790e0bde",
+  "replacements": [
+    {
+      "before": "    def start_or_restart(self) -> None:\n        self.detection_start.value = 0.0  # type: ignore[attr-defined]\n        if (self.detect_process is not None) and self.detect_process.is_alive():\n            self.stop()\n\n",
+      "after": "    def start_or_restart(self) -> None:\n        if (self.detect_process is not None) and self.detect_process.is_alive():\n            logging.info(\"Waiting for detection process to exit gracefully...\")\n            self.detect_process.join(timeout=30)\n            if self.detect_process.exitcode is None:\n                # detection_start is set only after detection_queue.get()\n                # returns. If it was reset during the grace period, the process\n                # recovered and may be waiting on the shared queue again.\n                if self.detection_start.value == 0.0:  # type: ignore[attr-defined]\n                    logging.info(\"Detection process recovered before restart\")\n                    return\n\n                logging.info(\"Detection process didn't exit. Force killing...\")\n                self.detect_process.kill()\n                self.detect_process.join()\n            logging.info(\"Detection process has exited...\")\n\n        self.detection_start.value = 0.0  # type: ignore[attr-defined]\n\n"
+    }
+  ]
+}

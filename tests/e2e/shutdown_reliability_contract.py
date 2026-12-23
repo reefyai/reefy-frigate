@@ -15,6 +15,7 @@ from unittest.mock import Mock, patch
 
 sys.path.insert(0, "/opt/frigate")
 
+from detector_restart_contract import DetectorRestart  # noqa: F401
 from frigate.comms import inter_process
 from frigate.comms import ws
 from frigate.comms.dispatcher import Dispatcher
