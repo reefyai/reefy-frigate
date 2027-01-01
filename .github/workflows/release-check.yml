@@ -3,6 +3,10 @@ on:
   pull_request:
   workflow_dispatch:
     inputs:
+      github_hosted:
+        description: Use GitHub-hosted Linux for this approved run
+        type: boolean
+        default: false
       full_memory_soak:
         description: Include the three-hour synthetic memory soak per variant
         type: boolean
@@ -15,7 +19,7 @@ concurrency:
 jobs:
   manifests:
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: [self-hosted, Linux, X64, big-bird]
+    runs-on: ${{ fromJSON((inputs.github_hosted || contains(github.event.pull_request.labels.*.name, 'ci:github-hosted')) && '["ubuntu-latest"]' || '["self-hosted","Linux","X64","big-bird"]') }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -25,7 +29,7 @@ jobs:
       - run: python3 scripts/validate_release.py
   regression:
     needs: manifests
-    runs-on: [self-hosted, Linux, X64, big-bird]
+    runs-on: ${{ fromJSON((inputs.github_hosted || contains(github.event.pull_request.labels.*.name, 'ci:github-hosted')) && '["ubuntu-latest"]' || '["self-hosted","Linux","X64","big-bird"]') }}
     permissions:
       contents: read
       packages: write
@@ -49,8 +53,17 @@ jobs:
           fetch-depth: 0
       - name: Start isolated Docker lab with enforced limits
         uses: ./.github/actions/docker-lab
+      - name: Check isolated lab capacity
+        run: df -h /var/lib/frigate-ci-docker
       - name: Build pinned derivative
         run: python3 scripts/build_variant.py ${{ matrix.variant }}
+      - name: Verify JSMpeg cleanup and cached browser upgrade
+        timeout-minutes: 3
+        run: |
+          # Use the WebKit and Playwright already installed in the pinned CI image.
+          set -- /opt/camadmiral-toolcache/Python/*/x64
+          test "$#" = 1
+          LD_LIBRARY_PATH="$1/lib" "$1/bin/python" tests/e2e/run_jsmpeg.py ${{ matrix.variant }}
       - name: Verify bounded FFmpeg shutdown and message handling
         run: python3 tests/e2e/run_shutdown_reliability.py ${{ matrix.variant }}
       - name: Verify live detector recovery after a container pause

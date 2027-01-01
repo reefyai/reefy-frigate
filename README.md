@@ -324,3 +324,36 @@ creates only its Intel source tag. NVIDIA packages and tags are read only.
 The workflow runs its promotion safety tests before using publishing credentials;
 its package metadata comes from the qualified checkout rather than the newer
 promotion-tool checkout.
+
+### JSMpeg browser player lifecycle
+
+The Frigate 0.18.4 web build bundles `@cycjimmy/jsmpeg-player` 6.1.2.
+Each player that handles visibility changes binds a callback on the document.
+Keep that exact function and remove it during destruction so closing a live
+tile releases the player and decoder buffer. The opt-out remains valid.
+The HTML import map selects a URL versioned by the new player hash because
+Frigate serves assets with a one-year cache lifetime. Both input files and
+outputs are digest-checked at image build time. On upstream changes, review
+the listener lifecycle and remove both backports once fixed upstream.
+
+Run `python3 tests/e2e/run_jsmpeg.py intel` (also `nvidia`) in the release
+lab with its preinstalled Playwright Python and WebKit after building the
+variant. The test extracts the actual web trees from the pinned upstream and
+candidate images, verifies all other assets including MSE are identical, and
+loads each in the same browser origin with a synthetic socket. It mounts the
+production React player, keeps one tile open while cycling six others, and
+checks the visibility opt-out and source closure. Stock retains seven listeners
+after teardown. The fixed app must keep only the live listener and finish
+with zero. A normal reload must fetch the versioned player and preserve the
+browser preference. The browser version, image identities, player hashes,
+requests and counts are in `e2e-artifacts/jsmpeg-<variant>/lifecycle.json`.
+
+### Explicit hosted runner selection
+
+Release checks and Intel promotion default to the self-hosted pool. With
+approval for a particular run, select `github_hosted` on manual dispatch.
+For a trusted same-repository PR, a maintainer may apply `ci:github-hosted`
+before the next push to run that PR's checks on GitHub-hosted Linux. Remove
+the label when done. Adding the label alone does not start a job. A runner
+failure never switches pools automatically. The matrix, private Docker lab,
+qualification tests and exact-source promotion checks are the same.

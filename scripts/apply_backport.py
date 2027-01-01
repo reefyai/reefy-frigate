@@ -30,6 +30,8 @@ BACKPORTS = (
     ('24715-dispatcher-isolation.json', '24715-dispatcher-isolation.patch'),
     ('bounded-ffmpeg-stdout.json', 'bounded-ffmpeg-stdout.patch'),
     ('24146-detector-restart.json', '24146-detector-restart.patch'),
+    ('jsmpeg-listener.json', 'jsmpeg-listener.patch'),
+    ('jsmpeg-import-map.json', 'jsmpeg-import-map.patch'),
 )
 
 

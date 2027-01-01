@@ -1,0 +1,8 @@
+--- a/assets/BirdseyeLivePlayer-CDw_uBEW.js
++++ b/assets/BirdseyeLivePlayer-CDw_uBEW.js
+@@ snippet @@
+-document.addEventListener("visibilitychange",this.showHide.bind(this))
++document.addEventListener("visibilitychange",this.showHideBound=this.showHide.bind(this))
+@@ snippet @@
+-a.destroy=r(function(){this.pause(),this.source.destroy()
++a.destroy=r(function(){if(this.showHideBound){document.removeEventListener("visibilitychange",this.showHideBound);this.showHideBound=null}this.pause(),this.source.destroy()

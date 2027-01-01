@@ -2,6 +2,10 @@ name: Publish qualified Intel Frigate release
 on:
   workflow_dispatch:
     inputs:
+      github_hosted:
+        description: Use GitHub-hosted Linux for this approved run
+        type: boolean
+        default: false
       source:
         description: Exact merged commit that passed both variant release gates
         type: string
@@ -13,7 +17,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   promote-intel:
-    runs-on: [self-hosted, Linux, X64, big-bird]
+    runs-on: ${{ fromJSON(inputs.github_hosted && '["ubuntu-latest"]' || '["self-hosted","Linux","X64","big-bird"]') }}
     permissions:
       contents: write
       actions: read

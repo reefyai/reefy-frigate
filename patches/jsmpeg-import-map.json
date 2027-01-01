@@ -1,0 +1,13 @@
+{
+  "upstream": "Frigate v0.18.4 / @cycjimmy/jsmpeg-player 6.1.2",
+  "source_path": "/opt/frigate/web/index.html",
+  "before_sha256": "4686be5e739b940e11652c435c38de8e411e14729e05704a6d4f8818f4dd59df",
+  "after_sha256": "9113d733f56173b18dd45412a188b5f509617d3fdb02a99d96909fed2e80af2d",
+  "patch_sha256": "2ea2551a5c8f28708281fb942aed16970c8627ee7aed0f88c0698127cc7626b0",
+  "replacements": [
+    {
+      "before": "    <script type=\"module\" crossorigin src=\"/BASE_PATH/assets/main-B5jWDP61.js\"></script>",
+      "after": "    <script type=\"importmap\">{\"imports\":{\"/BASE_PATH/assets/BirdseyeLivePlayer-CDw_uBEW.js\":\"/BASE_PATH/assets/BirdseyeLivePlayer-CDw_uBEW.js?v=929e367239157d73\"}}</script>\n    <script type=\"module\" crossorigin src=\"/BASE_PATH/assets/main-B5jWDP61.js\"></script>"
+    }
+  ]
+}

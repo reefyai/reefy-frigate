@@ -1,0 +1,6 @@
+--- a/index.html
++++ b/index.html
+@@ snippet @@
+-    <script type="module" crossorigin src="/BASE_PATH/assets/main-B5jWDP61.js"></script>
++    <script type="importmap">{"imports":{"/BASE_PATH/assets/BirdseyeLivePlayer-CDw_uBEW.js":"/BASE_PATH/assets/BirdseyeLivePlayer-CDw_uBEW.js?v=929e367239157d73"}}</script>
++    <script type="module" crossorigin src="/BASE_PATH/assets/main-B5jWDP61.js"></script>
