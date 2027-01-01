@@ -51,6 +51,13 @@ jobs:
         uses: ./.github/actions/docker-lab
       - name: Build pinned derivative
         run: python3 scripts/build_variant.py ${{ matrix.variant }}
+      - name: Verify JSMpeg cleanup and cached browser upgrade
+        timeout-minutes: 3
+        run: |
+          # Use the WebKit and Playwright already installed in the pinned CI image.
+          set -- /opt/camadmiral-toolcache/Python/*/x64
+          test "$#" = 1
+          LD_LIBRARY_PATH="$1/lib" "$1/bin/python" tests/e2e/run_jsmpeg.py ${{ matrix.variant }}
       - name: Verify bounded FFmpeg shutdown and message handling
         run: python3 tests/e2e/run_shutdown_reliability.py ${{ matrix.variant }}
       - name: Verify live detector recovery after a container pause
