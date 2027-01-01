@@ -1,0 +1,17 @@
+{
+  "upstream": "Frigate v0.18.4 / @cycjimmy/jsmpeg-player 6.1.2",
+  "source_path": "/opt/frigate/web/assets/BirdseyeLivePlayer-CDw_uBEW.js",
+  "before_sha256": "5e7a0cb7314b7625daf577e45569fb8bfb675632815350fb3bc6ca3779361cc3",
+  "after_sha256": "929e367239157d73a678faa79a04b10c0ddb9c315797d41efb0ee1e37fef72cf",
+  "patch_sha256": "ad02ff7d51092da20b8431a9a12bc1b21329a65f2b86619bea6d4ea4e63f5e4a",
+  "replacements": [
+    {
+      "before": "document.addEventListener(\"visibilitychange\",this.showHide.bind(this))",
+      "after": "document.addEventListener(\"visibilitychange\",this.showHideBound=this.showHide.bind(this))"
+    },
+    {
+      "before": "a.destroy=r(function(){this.pause(),this.source.destroy()",
+      "after": "a.destroy=r(function(){if(this.showHideBound){document.removeEventListener(\"visibilitychange\",this.showHideBound);this.showHideBound=null}this.pause(),this.source.destroy()"
+    }
+  ]
+}
