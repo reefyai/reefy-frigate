@@ -347,3 +347,13 @@ after teardown. The fixed app must keep only the live listener and finish
 with zero. A normal reload must fetch the versioned player and preserve the
 browser preference. The browser version, image identities, player hashes,
 requests and counts are in `e2e-artifacts/jsmpeg-<variant>/lifecycle.json`.
+
+### Explicit hosted runner selection
+
+Release checks and Intel promotion default to the self-hosted pool. With
+approval for a particular run, select `github_hosted` on manual dispatch.
+For a trusted same-repository PR, a maintainer may apply `ci:github-hosted`
+before the next push to run that PR's checks on GitHub-hosted Linux. Remove
+the label when done. Adding the label alone does not start a job. A runner
+failure never switches pools automatically. The matrix, private Docker lab,
+qualification tests and exact-source promotion checks are the same.
